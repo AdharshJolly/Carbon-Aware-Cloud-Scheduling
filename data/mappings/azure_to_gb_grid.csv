@@ -1,0 +1,10 @@
+# Region mapping: Azure subscription regions -> NESO GB grid
+# EXPERIMENTAL ASSUMPTION: Azure Public Dataset v2 does not include geographic metadata.
+# All VMs are assumed to run in GB-region datacenters for this simulation.
+# This is an explicit modelling assumption that must be stated in all research outputs.
+#
+# azure_region,grid_region,assumption_note
+# unknown,GB,"Azure v2 trace has no region field; GB mapping is experimental"
+# UK South,GB,"Assumed GB grid"
+# UK West,GB,"Assumed GB grid"
+# North Europe,GB,"Outside GB; treated as GB for simulation only - acknowledged limitation"

@@ -1,0 +1,29 @@
+simulation:
+  random_seed: 42
+  duration_hours: 24
+  time_step_seconds: 300
+cluster:
+  num_nodes: 4
+  node_spec: {cpu_cores: 16, memory_gb: 64, power_idle_watts: 100, power_max_watts: 250, region: "GB"}
+workload:
+  dataset_type: "synthetic"
+  num_tasks: 30
+  arrival_rate_lambda: 1.5
+  delay_tolerant_fraction: 0.6
+carbon:
+  source: "neso_api"
+  sim_start_utc: "2026-09-07T00:00:00Z" # Fetch yesterday's live actual data
+  region: "GB"
+scheduler:
+  policy: "fcfs"
+  threshold:
+    carbon_intensity_limit: 150.0
+    max_deferral_hours: 6.0
+    urgency_slack_threshold_seconds: 1800.0
+energy:
+  power_model: "linear"
+  cost_per_kwh_usd: 0.15
+evaluation:
+  output_dir: "results/neso_live"
+  generate_plots: true
+  export_csv: true
