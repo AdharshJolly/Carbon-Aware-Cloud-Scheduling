@@ -139,9 +139,7 @@ def normalize_azure_vmtable(
     df["_duration"] = df["_duration"].clip(upper=max_duration_seconds)
 
     # Filter: duration must be positive and >= min_duration
-    df = df[
-        (df["_duration"] >= min_duration_seconds)
-    ].copy()
+    df = df[(df["_duration"] >= min_duration_seconds)].copy()
 
     if len(df) == 0:
         raise ValueError(
