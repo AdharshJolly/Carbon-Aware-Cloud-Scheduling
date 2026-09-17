@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ComposedChart, Line } from 'recharts';
-import { Leaf, ShieldAlert, Clock, Zap, Activity } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ComposedChart, Line, PieChart, Pie, Cell } from 'recharts';
+import { Leaf, ShieldAlert, Clock, Zap, Activity, ListOrdered } from 'lucide-react';
+
+const PIE_COLORS = ['#3b82f6', '#f59e0b', '#ef4444']; // Blue, Amber, Red
 
 export default function Dashboard() {
   const [data, setData] = useState<any>(null);
@@ -49,28 +51,28 @@ export default function Dashboard() {
           <div className="p-3 bg-green-100 text-green-600 rounded-lg"><Leaf size={24} /></div>
           <div>
             <p className="text-sm text-slate-500 font-medium">Carbon Savings</p>
-            <p className="text-2xl font-bold text-slate-800">{data.metrics[0]?.value || '38.4%'}</p>
+            <p className="text-2xl font-bold text-slate-800">{data.metrics[0]?.value || '0%'}</p>
           </div>
         </div>
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
           <div className="p-3 bg-blue-100 text-blue-600 rounded-lg"><ShieldAlert size={24} /></div>
           <div>
             <p className="text-sm text-slate-500 font-medium">SLA Violations</p>
-            <p className="text-2xl font-bold text-slate-800">{data.metrics[1]?.value || '0.0%'}</p>
+            <p className="text-2xl font-bold text-slate-800">{data.metrics[1]?.value || '0%'}</p>
           </div>
         </div>
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
           <div className="p-3 bg-indigo-100 text-indigo-600 rounded-lg"><Clock size={24} /></div>
           <div>
             <p className="text-sm text-slate-500 font-medium">Jobs Deferred</p>
-            <p className="text-2xl font-bold text-slate-800">{data.metrics[2]?.value || '1,420'}</p>
+            <p className="text-2xl font-bold text-slate-800">{data.metrics[2]?.value || '0'}</p>
           </div>
         </div>
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
           <div className="p-3 bg-orange-100 text-orange-600 rounded-lg"><Zap size={24} /></div>
           <div>
             <p className="text-sm text-slate-500 font-medium">Force-Runs</p>
-            <p className="text-2xl font-bold text-slate-800">{data.metrics[3]?.value || '15'}</p>
+            <p className="text-2xl font-bold text-slate-800">{data.metrics[3]?.value || '0'}</p>
           </div>
         </div>
       </div>
@@ -85,43 +87,79 @@ export default function Dashboard() {
             <ComposedChart data={data.timeseries} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
               <XAxis dataKey="time" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-              
-              {/* Left Y Axis for Power */}
               <YAxis yAxisId="left" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-              
-              {/* Right Y Axis for Carbon Intensity */}
               <YAxis yAxisId="right" orientation="right" stroke="#16a34a" fontSize={12} tickLine={false} axisLine={false} />
-              
-              <Tooltip 
-                contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-              />
+              <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
               <Legend verticalAlign="top" height={36} />
               
-              <Area 
-                yAxisId="left"
-                type="stepAfter" 
-                dataKey="power" 
-                name="Server Power Draw (W)" 
-                fill="#3b82f6" 
-                fillOpacity={0.2}
-                stroke="#3b82f6" 
-                strokeWidth={2}
-              />
-              <Line 
-                yAxisId="right"
-                type="monotone" 
-                dataKey="intensity" 
-                name="Grid Carbon Intensity (gCO2e/kWh)" 
-                stroke="#16a34a" 
-                strokeWidth={3}
-                dot={false}
-              />
+              <Area yAxisId="left" type="stepAfter" dataKey="power" name="Server Power Draw (W)" fill="#3b82f6" fillOpacity={0.2} stroke="#3b82f6" strokeWidth={2} />
+              <Line yAxisId="right" type="monotone" dataKey="intensity" name="Grid Carbon (gCO2e/kWh)" stroke="#16a34a" strokeWidth={3} dot={false} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <div className="mt-4 text-sm text-slate-500 text-center">
-          Notice how the blue power draw drops specifically when the green carbon intensity peaks, demonstrating the Carbon-Aware scheduler in action.
+      </div>
+
+      {/* Secondary Content: Two Columns */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Left Column: Pie Chart */}
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm col-span-1">
+          <h2 className="text-xl font-semibold text-slate-800 mb-4 flex items-center gap-2">
+            <PieChart size={20} className="text-slate-500" /> Job Distribution
+          </h2>
+          <div className="h-[250px] w-full flex justify-center">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={data.pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
+                  {data.pieData?.map((entry: any, index: number) => (
+                    <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={{ borderRadius: '8px', border: 'none' }} />
+                <Legend verticalAlign="bottom" height={36} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
         </div>
+
+        {/* Right Column: Execution Table */}
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm col-span-2">
+          <h2 className="text-xl font-semibold text-slate-800 mb-4 flex items-center gap-2">
+            <ListOrdered size={20} className="text-slate-500" /> Recent Task Decisions
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 text-sm text-slate-500">
+                  <th className="pb-3 font-medium">Task ID</th>
+                  <th className="pb-3 font-medium">vCPU</th>
+                  <th className="pb-3 font-medium">Memory</th>
+                  <th className="pb-3 font-medium">Wait Time (s)</th>
+                  <th className="pb-3 font-medium">Scheduler Action</th>
+                </tr>
+              </thead>
+              <tbody className="text-sm text-slate-700">
+                {data.jobs?.map((job: any, i: number) => (
+                  <tr key={i} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                    <td className="py-3 font-medium">{job.task_id}</td>
+                    <td className="py-3">{job.cpu} cores</td>
+                    <td className="py-3">{job.mem} GB</td>
+                    <td className="py-3">{job.wait_time}</td>
+                    <td className="py-3">
+                      <span className={`px-2 py-1 rounded-full text-xs font-semibold
+                        ${job.status === 'FORCE_RUN' ? 'bg-red-100 text-red-700' : 
+                          job.status === 'DEFERRED' ? 'bg-amber-100 text-amber-700' : 
+                          'bg-green-100 text-green-700'}`}>
+                        {job.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
       </div>
     </div>
   );

@@ -5,7 +5,6 @@ import Papa from 'papaparse';
 
 export async function GET() {
   try {
-    // Navigate up to find the results directory
     const possiblePaths = [
       path.join(process.cwd(), '..', 'results', 'demo'),
       path.join(process.cwd(), '..', 'results')
@@ -19,44 +18,96 @@ export async function GET() {
       }
     }
     
-    // If no simulation results exist yet, return high-quality mock data for the demo
     if (!targetDir) {
-      return NextResponse.json({
-        mockData: true,
-        metrics: [
-          { name: 'Carbon Savings', value: '38.4%', icon: 'leaf' },
-          { name: 'SLA Violation Rate', value: '0.0%', icon: 'shield' },
-          { name: 'Jobs Deferred', value: '1,420', icon: 'clock' },
-          { name: 'Force-Runs Triggered', value: '15', icon: 'zap' }
-        ],
-        timeseries: [
-          { time: '00:00', intensity: 200, power: 150, allocated_cpu: 100 },
-          { time: '02:00', intensity: 250, power: 150, allocated_cpu: 100 },
-          { time: '04:00', intensity: 300, power: 50, allocated_cpu: 20 },
-          { time: '06:00', intensity: 310, power: 50, allocated_cpu: 20 },
-          { time: '08:00', intensity: 280, power: 50, allocated_cpu: 20 },
-          { time: '10:00', intensity: 150, power: 250, allocated_cpu: 180 },
-          { time: '12:00', intensity: 120, power: 300, allocated_cpu: 220 },
-          { time: '14:00', intensity: 140, power: 280, allocated_cpu: 200 },
-          { time: '16:00', intensity: 180, power: 150, allocated_cpu: 100 },
-          { time: '18:00', intensity: 220, power: 150, allocated_cpu: 100 },
-          { time: '20:00', intensity: 270, power: 50, allocated_cpu: 20 },
-          { time: '22:00', intensity: 210, power: 150, allocated_cpu: 100 },
-        ]
-      });
+      return NextResponse.json({ error: 'No data found' }, { status: 404 });
     }
 
-    // Read and parse real files
-    const metricsRaw = fs.readFileSync(path.join(targetDir, 'metrics.csv'), 'utf8');
+    const parseOpts = { header: true, skipEmptyLines: true, dynamicTyping: true };
+
+    // 1. TIMESERIES
     const timeseriesRaw = fs.readFileSync(path.join(targetDir, 'carbon_timeseries.csv'), 'utf8');
+    const rawTimeseries = Papa.parse(timeseriesRaw, parseOpts).data;
     
-    const metricsData = Papa.parse(metricsRaw, { header: true, skipEmptyLines: true }).data;
-    const timeseriesData = Papa.parse(timeseriesRaw, { header: true, skipEmptyLines: true }).data;
+    let policyData = rawTimeseries.filter((row: any) => row.policy === 'threshold');
+    if (policyData.length === 0) policyData = rawTimeseries;
+
+    const timeseriesData = policyData.map((row: any) => ({
+      time: row.sim_time,
+      intensity: row.carbon_intensity_gco2_kwh || 0,
+      power: row.cluster_power_watts || 0,
+    }));
+
+    // 2. METRICS
+    const metricsRaw = fs.readFileSync(path.join(targetDir, 'metrics.csv'), 'utf8');
+    const rawMetrics = Papa.parse(metricsRaw, parseOpts).data;
+    const targetPolicy = rawMetrics.find((row: any) => row.policy_name === 'threshold') || rawMetrics[rawMetrics.length - 1];
     
+    // 3. JOBS (Extract correct columns for table)
+    let jobsData: any[] = [];
+    let completedNormal = 0;
+    let deferredCount = 0;
+    
+    try {
+      const jobsRaw = fs.readFileSync(path.join(targetDir, 'job_results.csv'), 'utf8');
+      const rawJobs = Papa.parse(jobsRaw, parseOpts).data;
+      const targetPolicyJobs = rawJobs.filter((row: any) => row.policy === 'threshold' || row.policy_name === 'threshold');
+      const validJobs = targetPolicyJobs.length > 0 ? targetPolicyJobs : rawJobs;
+
+      validJobs.forEach((job: any) => {
+        if (job.deferral_count > 0) deferredCount++;
+        else completedNormal++;
+      });
+
+      jobsData = validJobs.slice(-10).map((row: any) => ({
+        task_id: row.task_id || 'Unknown',
+        status: row.deferral_count > 0 ? 'DEFERRED' : 'COMPLETED',
+        cpu: row.cpu_request || row.cpu_req || '-',
+        mem: row.memory_request || row.mem_req || '-',
+        wait_time: row.wait_time ? Math.round(row.wait_time) : 0 // Keep in seconds or minutes depending on magnitude
+      }));
+    } catch(e) { console.error(e); }
+
+    // 4. SCHEDULER LOGS (Count Force Runs and update job status if needed)
+    let forceRunCount = 0;
+    try {
+      if (fs.existsSync(path.join(targetDir, 'scheduler_log.csv'))) {
+        const logsRaw = fs.readFileSync(path.join(targetDir, 'scheduler_log.csv'), 'utf8');
+        const rawLogs = Papa.parse(logsRaw, parseOpts).data;
+        
+        rawLogs.forEach((log: any) => {
+          if (log.action === 'FORCE_RUN') {
+            forceRunCount++;
+            // Update table status if this task is in the recent jobs list
+            const tableJob = jobsData.find(j => j.task_id === log.task_id);
+            if (tableJob) {
+              tableJob.status = 'FORCE_RUN';
+            }
+          }
+        });
+      }
+    } catch(e) { console.error(e); }
+
+    // Assemble final formatted metrics
+    const formattedMetrics = [
+      { name: 'Carbon Savings', value: targetPolicy ? `${(targetPolicy as any).carbon_savings_pct || 0}%` : '0%' },
+      { name: 'SLA Violation Rate', value: targetPolicy ? `${(targetPolicy as any).sla_violation_rate_pct || 0}%` : '0%' },
+      { name: 'Jobs Deferred', value: deferredCount.toString() },
+      { name: 'Force-Runs Triggered', value: forceRunCount.toString() }
+    ];
+
+    // Assemble Pie Chart data
+    const pieData = [
+      { name: 'Completed on Time', value: completedNormal },
+      { name: 'Deferred for Carbon', value: deferredCount > forceRunCount ? deferredCount - forceRunCount : deferredCount },
+      { name: 'Force Runs (SLA Rescue)', value: forceRunCount },
+    ];
+
     return NextResponse.json({
       mockData: false,
-      metrics: metricsData,
-      timeseries: timeseriesData
+      metrics: formattedMetrics,
+      timeseries: timeseriesData,
+      jobs: jobsData.length > 0 ? jobsData : null,
+      pieData: pieData
     });
   } catch (error) {
     console.error("API Error:", error);
