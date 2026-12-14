@@ -304,6 +304,23 @@ uv run carbon-sim --config configs/azure_2week.yaml
 
 All 1,000 VMs completed in every run. Caveats: 1,000 VMs sampled from 1,332,740 created in the window; 91% of VMs are category "Unknown"; deadlines are SYNTHETIC (0.5 to 6 h slack); the GB mapping is an assumption. With that little slack and a large always-on cluster, shifting moves the total by about 1% or less.
 
+### Replicated sweep with confidence intervals
+
+```powershell
+uv run python scripts/replicated_sweep.py --config configs/azure_2week.yaml --replicates 10 --slack-max-hours 6 24
+```
+
+Each replicate draws a new 1,000-VM sample (and new SYNTHETIC deadlines) from the real trace, with arrivals in the first 5 days, and runs FCFS, Threshold and ForecastMin on identical tasks against real NESO data. Total-carbon savings vs FCFS, mean and Student-t 95% CI over 10 seeds (all 40 replicates completed every task, 0% SLA violations):
+
+| Unknown VMs deferrable | Max slack | Threshold saving | ForecastMin saving |
+|---|---|---|---|
+| no (about 232 deferrable VMs) | 6 h | 0.13% [-0.50, 0.75] | 0.10% [-0.54, 0.74] |
+| no | 24 h | 0.24% [-0.42, 0.90] | 0.30% [-0.37, 0.96] |
+| yes (about 886 deferrable VMs) | 6 h | 0.31% [-0.25, 0.87] | -0.16% [-0.76, 0.45] |
+| yes | 24 h | 0.43% [-0.26, 1.12] | 0.08% [-0.62, 0.79] |
+
+Every interval includes zero. On this setup (large always-on cluster, node sleep, GB grid) neither policy shows a saving distinguishable from none, and individual seeds range from about -1.0% to +2.0%. The 1.1% single-seed figure above is within that spread and should not be cited as a result. Per-replicate numbers are in `results/replicated_sweep/runs.csv` (gitignored; regenerate with the command above).
+
 ## Assumptions and Limitations
 
 - **Power is modeled, not measured.** Server power comes from a linear utilization model. Advisor mode uses Cloud Carbon Footprint coefficients, not wattmeter readings.
@@ -328,7 +345,7 @@ Current state and history live in [AGENTS.md](AGENTS.md).
 - [x] FastAPI backend and Live Simulator UI on the real engine
 - [x] Landing page with interactive globe, scroll animations and guided demos
 - [ ] Landing page with globe and guided demos
-- [ ] Reproducible sweep with confidence intervals
+- [x] Reproducible sweep with confidence intervals (Azure sample replicates)
 - [ ] Write-up, CI workflow, Dockerfile, tagged release
 - [x] Run the Azure trace pipeline on the real dataset (1,000-VM sample)
 - [x] Local Kubernetes carbon-gate prototype (kind, trace replay)
