@@ -110,3 +110,25 @@ Real data, 14 days from 2026-11-01, 8 nodes per region, sleep on, synthetic work
 - Caveats: grid CI methodologies differ per source; cloud-region -> grid-zone map is an
   assumption; no data-transfer cost, latency, or data-residency model; the workload is
   synthetic and every task is allowed in all three regions.
+
+## Advisor Mode
+
+`src/carbon_aware_scheduling/advisor/` turns a usage export (CSV: `job_id`, `start_utc`,
+`duration_hours` or `end_utc`, `vcpus`, optional `memory_gb`, `flex_hours`) into `Task`s, sizes a
+cluster to the peak concurrent vCPUs (x1.25 headroom), and replays it as-run (FCFS), under
+Threshold, and under ForecastMin (oracle and diurnal forecast), with the offline bound.
+Power uses Cloud Carbon Footprint provider fallback W/vCPU (AWS 0.74-3.5, GCP 0.71-4.26,
+Azure 0.78-3.76; [methodology](https://www.cloudcarbonfootprint.org/docs/methodology/)); PUE is
+off unless `--pue` is given.
+
+Run: `uv run python scripts/advise.py --usage data/synthetic/sample_usage.csv --zone GB
+--carbon-file data/processed/neso_carbon.parquet` (omit `--carbon-file` to fetch live data).
+Tests: `tests/unit/test_advisor.py` (hand-computed).
+
+Sample (SYNTHETIC 150-job usage, 60% of jobs given 24 h flexibility, real GB data 2026-11-01..14):
+Threshold-oracle 5.5%, ForecastMin-oracle 11.6%, ForecastMin-diurnal 6.6% dynamic-carbon
+savings; ceiling 12.5%. Idle energy (4,525 g) exceeds dynamic (2,330 g) and no policy changes it.
+
+Limits: a usage export has no deadlines, so `flex_hours` is user-supplied; the replay is
+single-region; it ingests a generic CSV, not provider-specific billing formats (AWS CUR, GCP
+billing export, Azure cost export) yet.
