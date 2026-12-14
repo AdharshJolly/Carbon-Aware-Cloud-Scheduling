@@ -30,6 +30,7 @@ Trace-driven SimPy simulation platform for measuring how much carbon, cost, and 
 - [Web UI](#web-ui)
 - [Project Layout](#project-layout)
 - [Testing](#testing)
+- [Write-up](#write-up-what-carbon-aware-scheduling-achieves-here)
 - [Assumptions and Limitations](#assumptions-and-limitations)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
@@ -320,6 +321,47 @@ Each replicate draws a new 1,000-VM sample (and new SYNTHETIC deadlines) from th
 | yes | 24 h | 0.43% [-0.26, 1.12] | 0.08% [-0.62, 0.79] |
 
 Every interval includes zero. On this setup (large always-on cluster, node sleep, GB grid) neither policy shows a saving distinguishable from none, and individual seeds range from about -1.0% to +2.0%. The 1.1% single-seed figure above is within that spread and should not be cited as a result. Per-replicate numbers are in `results/replicated_sweep/runs.csv` (gitignored; regenerate with the command above).
+
+## Write-up: what carbon-aware scheduling achieves here
+
+### Question
+
+How much carbon does time-shifting (Threshold, ForecastMin) and spatial shifting save in a cloud cluster, compared with a carbon-agnostic FCFS baseline, once idle power is accounted for exactly?
+
+### Method
+
+- **Engine.** SimPy discrete-event simulation. Energy is integrated exactly between events and split at carbon-intensity changes: idle energy is charged at cluster level, dynamic energy to tasks by vCPU share. Power is linear in utilization, P(u) = P_idle + (P_max - P_idle) u. Per-region carbon traces are supported.
+- **Data.** Real NESO Great Britain carbon intensity, 2026-11-01 to 2026-11-14 (mean 191.6 gCO2e/kWh, range 84 to 279). FR and DK1 grids from key-less public APIs. Workloads are synthetic (400 tasks) or a sample of the Azure Public Dataset V2 VM trace.
+- **Policies.** FCFS; Threshold (start when intensity is below a limit, with a deadline override); ForecastMin (start in the lowest forecast window inside the slack); lowest-carbon region. Forecasts are perfect (oracle), diurnal or noisy.
+- **Reference.** An exact offline lower bound on dynamic carbon (perfect knowledge, capacity ignored).
+- **Replication.** For the Azure runs, 10 seeds, each with a fresh 1,000-VM sample and fresh synthetic deadlines. Savings are paired per seed; intervals are Student-t 95%.
+
+### Results
+
+1. **Accounting matters.** An earlier version charged each task its whole node's power. That produced an 18.24% "saving" on the demo that was an artifact. With exact accounting the same demo gives 1.3% (FCFS 2342.0 g, Threshold 2310.7 g, identical energy).
+2. **Idle power dominates.** On the demo about 91% of carbon is idle machines, so the shiftable part is small. Threshold realises 71% of the shiftable dynamic saving (14.1% of 19.9% possible), which is about 1.3% of the total.
+3. **Sleeping idle nodes is the large lever.** Demo: FCFS 2342 g, sleep 938 g (-59.9%), sleep plus Threshold 920 g. Two weeks of real GB data: 79.8 kg always-on, 14.6 kg with sleep (-81.7%). Carbon-aware timing adds almost nothing on top (14.58 kg).
+4. **Time shifting needs slack, and a good forecast.** On the 14-day real-data run the offline bound grows with slack (4.7% at 6 h, 20.3% at 72 h of dynamic carbon). ForecastMin with a perfect forecast reaches 12.2% at 72 h (about 60% of the bound) and roughly doubles Threshold; with a diurnal forecast it reaches 5.4%. All values are dynamic carbon only.
+5. **Where beats when.** Mean intensity was GB 191.6, DK1 101.5, FR 51.9. Routing to the lowest-carbon region cut dynamic carbon by 72.7%, but total carbon only by 18.3%, because each extra region's sleeping nodes draw idle power (assumed 10 W).
+6. **Real Azure sample: no detectable saving.** Over 10 seeds, 48 nodes, sleep on, 0% SLA violations, every 95% interval for total-carbon savings includes zero (Threshold 0.13% to 0.43%, ForecastMin -0.16% to 0.30% across the four settings; full table in [Replicated sweep](#replicated-sweep-with-confidence-intervals)). A single-seed run had shown 1.1%; replication shows that was noise.
+
+### Discussion
+
+GB intensity varies by about 70 gCO2e/kWh within a day, which is small next to the cost of keeping machines powered. Where capacity can be switched off, infrastructure power management beats timing by a wide margin. Timing helps only when jobs can wait hours to days and the forecast is good; with the 0.5 to 6 h synthetic slack used for the Azure sample, the effect is below the seed-to-seed spread (about 0.6 points half-width at 10 seeds). Spatial shifting has the largest gross effect, but it pays in total only if the extra regions' idle cost is low or the capacity already exists.
+
+### Threats to validity
+
+- **Synthetic deadlines.** The Azure trace has no deadlines; slack is a documented synthetic distribution. Results scale with that assumption.
+- **Region mapping.** The trace has no region; mapping to the GB grid is an assumption.
+- **Category "Unknown".** 91% of VMs are unlabelled. Treating them as deferrable or not changes the number of deferrable VMs from about 232 to 886, so both settings are reported.
+- **Sampling.** 1,000 VMs per replicate from 1,332,740; core and memory top buckets (">24", ">64") are read as lower bounds.
+- **Modelled power.** Linear power curves and node-sleep parameters (600 s timeout, 120 s wake, 10 W) are assumptions, not measurements.
+- **Grid data.** Carbon methodologies differ per source, so cross-grid gaps are indicative. Two weeks in one season is a short horizon. There is no data-transfer, latency or data-residency model.
+- **Cluster sizing.** The cluster is sized from the measured peak of the sample; an undersized cluster truncates tasks and produces fake savings, so every replicate is checked for full completion.
+
+### Reproduce
+
+Commands are in [Usage](#usage), [Real Azure trace run](#real-azure-trace-run) and [Replicated sweep](#replicated-sweep-with-confidence-intervals). Every number above is produced by the Python engine.
 
 ## Assumptions and Limitations
 

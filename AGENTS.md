@@ -60,7 +60,7 @@ $$\text{Workload} \longrightarrow \text{Scheduler} \longrightarrow \text{SimPy S
 | **M2** | Real data pipeline (Azure VM traces + NESO carbon intensity) | **COMPLETE** |
 | **Upgrades** | Exact accounting, forecasts + optimal bound, node sleep, multi-region, advisor mode, kind carbon gate, ForecastMin, wake-aware | **COMPLETE** |
 | **UI** | FastAPI backend (`/api/run`) driving the real engine + Next.js dashboard (Live Simulator at `/simulator`, landing page with interactive `cobe` globe at `/`; `/api/regions` and `/api/findings` serve real data; simulator deep links from demos planned) | **IN PROGRESS** |
-| **Next** | Short write-up, packaging (real Azure run done, see section 18) | Planned |
+| **Next** | Packaging (real Azure run done, see section 18) | Planned |
 
 Details and results history: section 18.
 
@@ -397,7 +397,7 @@ Commands: `uv run python scripts/fetch_grid_carbon.py --zone FR --start 2026-11-
 * No mock data fabricated for telemetry; strict separation maintained.
 
 ### Next Up
-* Short write-up, packaging (CI, Dockerfile, tag).
+* Packaging (CI, Dockerfile, tag).
 
 ### Real Azure Trace Run (2026-12-14)
 `vmtable.csv.gz` (Azure Public Dataset V2, headerless CSV, 2,695,548 VMs) is read by `data/azure_loader.py` (`read_azure_vmtable_csv`; ">24" cores and ">64" GB top buckets mapped to lower bounds). `scripts/process_azure_traces.py` gained `--window-days` and `--unknown-delay-tolerant {yes,no}`; `load_processed_tasks` feeds the CLI. Verified commands: `uv run python scripts/process_azure_traces.py --max-tasks 1000 --window-days 6 --unknown-delay-tolerant no`, then `uv run carbon-sim --config configs/azure_2week.yaml` (48 nodes x 32 vCPU, sized from measured peak 1,126 vCPU).
@@ -407,7 +407,10 @@ Caveats: 1,000-VM sample of 1,332,740; 91% category Unknown; SYNTHETIC deadlines
 ### Replicated Azure Sweep (2026-12-14)
 `evaluation/stats.py` (`mean_ci`, Student-t via scipy; tests in `tests/unit/test_stats.py`) and `scripts/replicated_sweep.py`. Verified command: `uv run python scripts/replicated_sweep.py --config configs/azure_2week.yaml --replicates 10 --slack-max-hours 6 24` (about 10 min, reads the 437 MB vmtable once). 10 seeds (1000..1009), 1,000-VM samples, arrivals in the first 5 days, 48 nodes, real NESO 2026-11-01..14, sleep on, diurnal forecast; all 40 replicates completed every task, 0% SLA violations.
 Total-carbon savings vs FCFS, mean [95% CI]: Unknown not deferrable: 6 h Threshold 0.13 [-0.50, 0.75], ForecastMin 0.10 [-0.54, 0.74]; 24 h Threshold 0.24 [-0.42, 0.90], ForecastMin 0.30 [-0.37, 0.96]. Unknown deferrable: 6 h Threshold 0.31 [-0.25, 0.87], ForecastMin -0.16 [-0.76, 0.45]; 24 h Threshold 0.43 [-0.26, 1.12], ForecastMin 0.08 [-0.62, 0.79].
-All intervals include zero; per-seed range about -1.0% to +2.0%. The earlier single-seed (42) 1.1% / 0.8% figures were within noise and must not be cited as effects. Seed-to-seed spread (about 0.5 points half-width at n=10) is larger than any policy effect at this slack on this cluster.
+All intervals include zero; per-seed range about -1.0% to +2.0%. The earlier single-seed (42) 1.1% / 0.8% figures were within noise and must not be cited as effects. Seed-to-seed spread (about 0.6 points half-width at n=10) is larger than any policy effect at this slack on this cluster.
+
+### Write-up (2026-12-14)
+README section "Write-up: what carbon-aware scheduling achieves here" (question, method, 6 results, discussion, threats to validity). It restates only numbers already logged in this section 18; update it when any of them change.
 
 ### Multi-Region Engine (spatial shifting)
 
