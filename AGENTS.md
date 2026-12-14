@@ -3,7 +3,6 @@
 > **Authoritative Project Rulebook**  
 > **Project**: Carbon-Aware Cloud Resource Scheduling Platform  
 > **Workspace Root**: `D:/Ongoing Projects/Carbon-Aware-Cloud-Scheduling`  
-> **SSOT Reference**: `Carbon_Aware_Scheduling.docx`  
 > **Last Updated**: 2026-09-07 (Milestone 0 Bootstrap)  
 > 
 > *Every agent must treat this document as mandatory project instructions. Whenever commands, architecture, conventions, or workflows change, update AGENTS.md. Do not create fictional commands in AGENTS.md. Only document commands that actually work in the repository.*
@@ -12,7 +11,7 @@
 
 ## 1. Project Purpose & Mission
 
-The **Carbon-Aware Cloud Resource Scheduling Platform** is a research-grade simulation framework developed for university research (CSE532P). Its mission is to build a complete, working, demonstrable, and maintainable carbon-aware cloud resource scheduling platform using **SimPy**, prioritizing robust project delivery over premature research complexity, designed to eventually support rigorous academic research and publication.
+The **Carbon-Aware Cloud Resource Scheduling Platform** is a research-grade simulation framework built for reproducible research. Its mission is to build a complete, working, demonstrable, and maintainable carbon-aware cloud resource scheduling platform using **SimPy**, prioritizing robust project delivery over premature research complexity, designed to eventually support rigorous academic research and publication.
 
 The platform quantifies the trade-offs between grid carbon reduction, SLA violation rates, job scheduling delays, and operational compute/energy costs in cloud datacenters.
 
@@ -66,7 +65,7 @@ $$\text{Workload} \longrightarrow \text{Scheduler} \longrightarrow \text{SimPy S
 | **M1F** | Vertical Slice E2E Verification & Complete Demo | **COMPLETE** |
 | **M2** | Real Data Pipeline (Azure VM Traces + NESO Carbon Intensity) | **COMPLETE** |
 | **M3** | Research Experiments Matrix (Modes A/B/C, Slack Sweeps, Adaptive) | Future |
-| **M4** | Capstone Evaluation & Stretch Goal Prototype | Future |
+| **M4** | Final Evaluation & Stretch Goal Prototype | Future |
 
 ---
 

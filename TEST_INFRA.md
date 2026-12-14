@@ -2,7 +2,7 @@
 
 > **Project**: Carbon-Aware Cloud Resource Scheduling Platform  
 > **Workspace Root**: `D:/Ongoing Projects/Carbon-Aware-Cloud-Scheduling`  
-> **Authoritative Specifications**: `ORIGINAL_REQUEST.md`, `PROJECT.md`, `AGENTS.md`, `spec_report.md`  
+> **Authoritative Specifications**: `PROJECT.md`, `AGENTS.md`  
 > **Document Version**: 1.0.0 (Phase 0 / Milestone 1 Bootstrap)  
 > **Target Test Suite**: `tests/e2e/`  
 
@@ -26,7 +26,7 @@ The test framework enforces a strict **4-Tier Testing Methodology**:
 
 ### 2.1 Opaque-Box & Requirement-Driven Verification
 - **Opaque-Box Invariance**: Tests exercise entry points (CLI invocations, configuration files, workload inputs, and evaluation artifacts). Tests do not couple to private implementation functions or internal class names that are subject to refactoring.
-- **Requirement-Driven Expected Outputs**: Expected outputs are never reverse-engineered from existing code. Every expected value is derived from authoritative specifications in `Carbon_Aware_Scheduling.docx` (SSOT), `ORIGINAL_REQUEST.md`, and physical/mathematical equations (SPECpower benchmarks, grid carbon accounting).
+- **Requirement-Driven Expected Outputs**: Expected outputs are never reverse-engineered from existing code. Every expected value is derived from the documented requirements and physical/mathematical equations (SPECpower benchmarks, grid carbon accounting).
 - **Public Entry Points**:
   - Console CLI script: `carbon-sim --config <path>`
   - Module CLI runner: `python -m carbon_aware_scheduling.cli --config <path>`
@@ -66,24 +66,24 @@ All numerical calculations are verified against closed-form mathematical oracles
 
 The platform specification defines 27 total features across the 5 project phases. The vertical slice (Milestone 1) focuses on Features 1–19:
 
-| Feature # | Feature Name | Description | SSOT / Spec Source | Mathematical Model / Contract | Test File Mapping | Target Milestone |
+| Feature # | Feature Name | Description | Spec Source | Mathematical Model / Contract | Test File Mapping | Target Milestone |
 |:---|:---|:---|:---|:---|:---|:---|
-| **F01** | CLI & Config Engine | YAML config validation, CLI flags, `--compare`, exit codes | `PROJECT.md` § Feature 18, `spec_report.md` §10.1 | Configuration Pydantic schema validation | `test_tier1_features.py::TestCliAndConfig` | M0 / M1E |
-| **F02** | Workload Ingestion | Standardized Job/Task schema, synthetic generation, validation | `spec_report.md` §5.3, §6.1 | $t_{\text{deadline}} \ge t_{\text{arrival}} + t_{\text{duration}}$ | `test_tier1_features.py::TestWorkloadIngestion` | M1A / M1E |
-| **F03** | Carbon Signal & Forecast | Half-hourly intensity lookup, step function, forecast horizons | `spec_report.md` §5.2, `PROJECT.md` §6 | $\text{CI}(t) \ge 0$, Zero-order hold lookup | `test_tier1_features.py::TestCarbonSignalEngine` | M1A |
-| **F04** | Cluster Resource Model | Multi-dimensional packing (vCPU, Mem GB), allocation lifecycle | `spec_report.md` §3, §6.1 | Capacity checks: $\text{Res}_{\text{avail}} \ge \text{Res}_{\text{req}}$ | `test_tier1_features.py::TestClusterResourceModel` | M1A |
-| **F05** | FCFS Baseline Scheduler | FIFO arrival order, carbon-agnostic greedy dispatch | `spec_report.md` §7.1, Table 62 | Work-conserving dispatch: $\min(t_{\text{arrival}})$ | `test_tier1_features.py::TestFCFSScheduler` | M1C |
-| **F06** | Threshold Scheduler | Carbon intensity thresholding + force-run urgency override | `spec_report.md` §7.2, Table 62 | $t_{\text{force}} = t_{\text{deadline}} - t_{\text{duration}}$ | `test_tier1_features.py::TestThresholdScheduler` | M1C |
-| **F07** | Server Power Model | Linear utilization-to-power curve, interval energy in kWh | `spec_report.md` §6.1, `PROJECT.md` §6 | $P(u) = P_{\text{idle}} + (P_{\text{max}} - P_{\text{idle}}) \cdot u$ | `test_tier1_features.py::TestEnergyModel` | M1B |
-| **F08** | Carbon Emission Model | Step-wise carbon calculation, multi-objective metrics | `spec_report.md` §6.2, §9 | $\text{CO}_2\text{e} = E \times \text{CI}$, Savings %, SLA % | `test_tier1_features.py::TestCarbonEmissionModel` | M1B / M1E |
-| **F09** | Artifacts & Visualizations | Export `metrics.csv`, `job_results.csv`, and Matplotlib plots | `spec_report.md` §10.2, `PROJECT.md` §36 | Headless export to `results/<run_id>/` | `test_tier1_features.py::TestArtifactsAndPlots` | M1E |
-| **F10** | Zero-Slack Boundary | Threshold policy matches FCFS exactly when $\text{slack}=0$ | `spec_report.md` §15.1 | $t_{\text{force}} = t_{\text{arrival}} \implies \text{No deferral}$ | `test_tier2_boundaries.py::TestWorkloadBoundaries` | M1F |
-| **F11** | Monotonic Carbon Rise | Immediate dispatch when future carbon strictly increases | `spec_report.md` §15.2 | $\forall \tau > t, \widehat{\text{CI}}(\tau) \ge \text{CI}(t) \implies \text{Dispatch}$ | `test_tier2_boundaries.py::TestCarbonBoundaries` | M1F |
-| **F12** | Saturated Cluster SLA | Capacity exhaustion at $t_{\text{force}}$ triggers true SLA breach | `spec_report.md` §15.7 | $t_{\text{comp}} > t_{\text{deadline}} \implies \text{SLA breach}$ | `test_tier2_boundaries.py::TestSaturationBoundaries` | M1F |
-| **F13** | Numerical Invariants | Energy $\ge 0$, Emissions $\ge 0$, Div-by-zero protection | `spec_report.md` §15.8, `AGENTS.md` §13 | $E \ge 0$, $\text{CO}_2\text{e} \ge 0$, $u \in [0, 1]$ | `test_tier2_boundaries.py::TestNumericalInvariants` | M1F |
-| **F14** | Policy $\times$ Slack Grid | Cross-feature matrix: FCFS/Threshold $\times$ Slack levels | `spec_report.md` §8.2, `PROJECT.md` §24 | Sweeps: $[0, 2\text{h}, 24\text{h}]$ | `test_tier3_combinations.py::TestPolicySlackCombinations` | M1F |
-| **F15** | Policy $\times$ Congestion | Evaluation under low load (20%) vs saturated load (100%) | `spec_report.md` §8.3 | Queuing delay vs deferral delay | `test_tier3_combinations.py::TestPolicyCongestionCombinations` | M1F |
-| **F16** | Application Scenarios | Overnight ETL, Web Bursts, Multi-Tenant, Grid Anomaly, 72h | `spec_report.md` §10, `PROJECT.md` §3 | Realistic datacenter workload archetypes | `test_tier4_scenarios.py` | M1F |
+| **F01** | CLI & Config Engine | YAML config validation, CLI flags, `--compare`, exit codes | `PROJECT.md` § Feature 18 §10.1 | Configuration Pydantic schema validation | `test_tier1_features.py::TestCliAndConfig` | M0 / M1E |
+| **F02** | Workload Ingestion | Standardized Job/Task schema, synthetic generation, validation | — | $t_{\text{deadline}} \ge t_{\text{arrival}} + t_{\text{duration}}$ | `test_tier1_features.py::TestWorkloadIngestion` | M1A / M1E |
+| **F03** | Carbon Signal & Forecast | Half-hourly intensity lookup, step function, forecast horizons | `PROJECT.md` §6 | $\text{CI}(t) \ge 0$, Zero-order hold lookup | `test_tier1_features.py::TestCarbonSignalEngine` | M1A |
+| **F04** | Cluster Resource Model | Multi-dimensional packing (vCPU, Mem GB), allocation lifecycle | — | Capacity checks: $\text{Res}_{\text{avail}} \ge \text{Res}_{\text{req}}$ | `test_tier1_features.py::TestClusterResourceModel` | M1A |
+| **F05** | FCFS Baseline Scheduler | FIFO arrival order, carbon-agnostic greedy dispatch | — | Work-conserving dispatch: $\min(t_{\text{arrival}})$ | `test_tier1_features.py::TestFCFSScheduler` | M1C |
+| **F06** | Threshold Scheduler | Carbon intensity thresholding + force-run urgency override | — | $t_{\text{force}} = t_{\text{deadline}} - t_{\text{duration}}$ | `test_tier1_features.py::TestThresholdScheduler` | M1C |
+| **F07** | Server Power Model | Linear utilization-to-power curve, interval energy in kWh | `PROJECT.md` §6 | $P(u) = P_{\text{idle}} + (P_{\text{max}} - P_{\text{idle}}) \cdot u$ | `test_tier1_features.py::TestEnergyModel` | M1B |
+| **F08** | Carbon Emission Model | Step-wise carbon calculation, multi-objective metrics | — | $\text{CO}_2\text{e} = E \times \text{CI}$, Savings %, SLA % | `test_tier1_features.py::TestCarbonEmissionModel` | M1B / M1E |
+| **F09** | Artifacts & Visualizations | Export `metrics.csv`, `job_results.csv`, and Matplotlib plots | `PROJECT.md` §36 | Headless export to `results/<run_id>/` | `test_tier1_features.py::TestArtifactsAndPlots` | M1E |
+| **F10** | Zero-Slack Boundary | Threshold policy matches FCFS exactly when $\text{slack}=0$ |  | $t_{\text{force}} = t_{\text{arrival}} \implies \text{No deferral}$ | `test_tier2_boundaries.py::TestWorkloadBoundaries` | M1F |
+| **F11** | Monotonic Carbon Rise | Immediate dispatch when future carbon strictly increases |  | $\forall \tau > t, \widehat{\text{CI}}(\tau) \ge \text{CI}(t) \implies \text{Dispatch}$ | `test_tier2_boundaries.py::TestCarbonBoundaries` | M1F |
+| **F12** | Saturated Cluster SLA | Capacity exhaustion at $t_{\text{force}}$ triggers true SLA breach |  | $t_{\text{comp}} > t_{\text{deadline}} \implies \text{SLA breach}$ | `test_tier2_boundaries.py::TestSaturationBoundaries` | M1F |
+| **F13** | Numerical Invariants | Energy $\ge 0$, Emissions $\ge 0$, Div-by-zero protection | `AGENTS.md` §13 | $E \ge 0$, $\text{CO}_2\text{e} \ge 0$, $u \in [0, 1]$ | `test_tier2_boundaries.py::TestNumericalInvariants` | M1F |
+| **F14** | Policy $\times$ Slack Grid | Cross-feature matrix: FCFS/Threshold $\times$ Slack levels | `PROJECT.md` §24 | Sweeps: $[0, 2\text{h}, 24\text{h}]$ | `test_tier3_combinations.py::TestPolicySlackCombinations` | M1F |
+| **F15** | Policy $\times$ Congestion | Evaluation under low load (20%) vs saturated load (100%) |  | Queuing delay vs deferral delay | `test_tier3_combinations.py::TestPolicyCongestionCombinations` | M1F |
+| **F16** | Application Scenarios | Overnight ETL, Web Bursts, Multi-Tenant, Grid Anomaly, 72h | `PROJECT.md` §3 | Realistic datacenter workload archetypes | `test_tier4_scenarios.py` | M1F |
 
 ---
 

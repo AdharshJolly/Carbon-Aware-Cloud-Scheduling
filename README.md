@@ -9,6 +9,7 @@ Trace-driven SimPy simulation platform for measuring how much carbon, cost, and 
 [![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white)](pyproject.toml)
 [![Tests](https://img.shields.io/badge/Tests-223%20passing-brightgreen)](tests)
 [![Lint](https://img.shields.io/badge/Lint-ruff-261230)](pyproject.toml)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-Active-blue)](docs/PROJECT_STATUS.md)
 
 </div>
@@ -31,6 +32,7 @@ Trace-driven SimPy simulation platform for measuring how much carbon, cost, and 
 - [Assumptions and Limitations](#assumptions-and-limitations)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
+- [Acknowledgements](#acknowledgements)
 - [License](#license)
 
 ## Overview
@@ -39,7 +41,7 @@ Cloud jobs often have slack: a batch job due in 24 hours does not need to run ri
 
 This project simulates a datacenter, replays workloads under different scheduling policies, and charges every joule against the real grid carbon-intensity signal at that moment. It reports the carbon saved and what that costs in delay and missed deadlines.
 
-It started as a CSE532P university project and is built for rigorous, reproducible research: every run is driven by a YAML config and a fixed random seed.
+It is built for rigorous, reproducible research: every run is driven by a YAML config and a fixed random seed.
 
 ## Platform Snapshot
 
@@ -291,6 +293,22 @@ Current state and history live in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.m
 
 Read [AGENTS.md](AGENTS.md) first. Key rules: domain logic lives in `src/carbon_aware_scheduling/`, all signatures are type-annotated, line length is 100, and `ruff check` and `ruff format --check` must pass on changed files. Never fabricate data, and tag synthetic data as synthetic.
 
+## Acknowledgements
+
+This project builds on the work of others. Thank you to:
+
+| Source | Used for | Terms |
+|---|---|---|
+| [Carbon Intensity API](https://carbonintensity.org.uk/) (NESO, with partners) | Great Britain half-hourly carbon intensity and forecasts | CC BY 4.0, per the [project site](https://carbonintensity.org.uk/) |
+| [Energi Data Service](https://www.energidataservice.dk/) (Energinet) | Denmark CO2 emissions data | CC BY 4.0, per its [support page](https://energidataservice.dk/support-service). Suggested credit: "Source: Energinet (www.energidataservice.dk)" |
+| [eco2mix national real-time](https://odre.opendatasoft.com/explore/dataset/eco2mix-national-tr/) (RTE, via Open Data Réseaux Énergies) | France carbon intensity | See the dataset page for its terms |
+| [Azure Public Dataset](https://github.com/Azure/AzurePublicDataset) (Microsoft) | VM workload traces (v2) | See the repository for its license and citation requirements |
+| [Cloud Carbon Footprint](https://www.cloudcarbonfootprint.org/docs/methodology/) (Thoughtworks) | Per-vCPU power coefficients in advisor mode | Open-source methodology, see the docs |
+| [SimPy](https://simpy.readthedocs.io/) | Discrete-event simulation engine | MIT |
+| [kind](https://kind.sigs.k8s.io/) and [Kubernetes](https://kubernetes.io/) | Local carbon-gate prototype | Apache 2.0 |
+
+The MIT license below covers only the code and documentation in this repository. Third-party datasets and tools keep their own licenses and terms, and any data you download remains subject to them. Check each source before redistributing its data.
+
 ## License
 
-No license file has been added yet. All rights reserved by the author until one is chosen.
+Released under the [MIT License](LICENSE). Copyright (c) 2026 AdharshJolly.
