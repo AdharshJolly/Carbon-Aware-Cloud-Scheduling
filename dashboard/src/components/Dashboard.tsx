@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ComposedChart, Line, PieChart, Pie, Cell } from 'recharts';
-import { Leaf, ShieldAlert, Clock, Zap, Activity, ListOrdered } from 'lucide-react';
+import { Leaf, ShieldAlert, Clock, Zap, Activity, ListOrdered, PieChart as PieIcon } from 'lucide-react';
 
 const PIE_COLORS = ['#3b82f6', '#f59e0b', '#ef4444']; // Blue, Amber, Red
 
@@ -92,10 +92,10 @@ export default function Dashboard() {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-              <XAxis dataKey="time" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
+              <XAxis dataKey="hours" type="number" domain={[0, 'dataMax']} tickFormatter={(h: number) => `${Math.round(h)} h`} stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
               <YAxis yAxisId="left" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
               <YAxis yAxisId="right" orientation="right" stroke="#16a34a" fontSize={12} tickLine={false} axisLine={false} />
-              <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
+              <Tooltip labelFormatter={(h) => `${Number(h).toFixed(1)} h`} contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
               <Legend verticalAlign="top" height={36} iconType="circle" />
               
               <Area yAxisId="left" type="stepAfter" dataKey="power" name="Server Power Draw (W)" fill="url(#colorPowerHist)" stroke="#2563eb" strokeWidth={3} activeDot={{ r: 6, fill: '#2563eb', stroke: '#fff', strokeWidth: 2 }} />
@@ -111,7 +111,7 @@ export default function Dashboard() {
         {/* Left Column: Pie Chart */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm col-span-1">
           <h2 className="text-xl font-semibold text-slate-800 mb-4 flex items-center gap-2">
-            <PieChart size={20} className="text-slate-500" /> Job Distribution
+            <PieIcon size={20} className="text-slate-500" /> Job Distribution
           </h2>
           <div className="h-[250px] w-full flex justify-center">
             <ResponsiveContainer width="100%" height="100%">

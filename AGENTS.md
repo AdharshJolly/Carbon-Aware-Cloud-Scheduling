@@ -59,7 +59,7 @@ $$\text{Workload} \longrightarrow \text{Scheduler} \longrightarrow \text{SimPy S
 | **M0–M1** | Skeleton, domain models, energy/carbon engines, FCFS + Threshold, SimPy core, evaluation, CLI | **COMPLETE** |
 | **M2** | Real data pipeline (Azure VM traces + NESO carbon intensity) | **COMPLETE** |
 | **Upgrades** | Exact accounting, forecasts + optimal bound, node sleep, multi-region, advisor mode, kind carbon gate, ForecastMin, wake-aware | **COMPLETE** |
-| **UI** | FastAPI backend (`/api/run`) driving the real engine + Next.js dashboard | **IN PROGRESS** |
+| **UI** | FastAPI backend (`/api/run`) driving the real engine + Next.js dashboard (Live Simulator done; landing page + globe and demo modes planned) | **IN PROGRESS** |
 | **Next** | Real Azure-trace run, reproducible sweep with confidence intervals, short write-up, packaging | Planned |
 
 Details and results history: section 18.

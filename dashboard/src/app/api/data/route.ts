@@ -6,6 +6,7 @@ import Papa from 'papaparse';
 export async function GET() {
   try {
     const possiblePaths = [
+      path.join(process.cwd(), '..', 'results', 'default'),
       path.join(process.cwd(), '..', 'results', 'demo'),
       path.join(process.cwd(), '..', 'results')
     ];
@@ -32,7 +33,7 @@ export async function GET() {
     if (policyData.length === 0) policyData = rawTimeseries;
 
     const timeseriesData = policyData.map((row: any) => ({
-      time: row.sim_time,
+      hours: (row.sim_time || 0) / 3600,
       intensity: row.carbon_intensity_gco2_kwh || 0,
       power: row.cluster_power_watts || 0,
     }));

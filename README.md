@@ -7,7 +7,7 @@ Trace-driven SimPy simulation platform for measuring how much carbon, cost, and 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![SimPy](https://img.shields.io/badge/SimPy-4.1-green)](https://simpy.readthedocs.io/)
 [![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-223%20passing-brightgreen)](tests)
+[![Tests](https://img.shields.io/badge/Tests-244%20passing-brightgreen)](tests)
 [![Lint](https://img.shields.io/badge/Lint-ruff-261230)](pyproject.toml)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-Active-blue)](AGENTS.md)
@@ -27,6 +27,7 @@ Trace-driven SimPy simulation platform for measuring how much carbon, cost, and 
 - [Tech Stack](#tech-stack)
 - [Quick Start](#quick-start)
 - [Usage](#usage)
+- [Web UI](#web-ui)
 - [Project Layout](#project-layout)
 - [Testing](#testing)
 - [Assumptions and Limitations](#assumptions-and-limitations)
@@ -90,6 +91,14 @@ flowchart LR
 
 ## Key Findings
 
+| Setup (synthetic workload) | Carbon change vs the FCFS baseline of that run (always-on nodes, GB only) |
+| --- | --- |
+| Threshold, 24 h demo | 1.3% less carbon |
+| Node sleep, 24 h demo | 59.9% less carbon |
+| Node sleep, 2 weeks of real GB data | 81.7% less carbon |
+| Lowest-carbon region (GB/FR/DK1), dynamic carbon | 72.7% less |
+| Lowest-carbon region, total carbon incl. extra idle nodes | 18.3% less |
+
 Measured with this platform on the 2026-11-01 to 2026-11-14 NESO data. Numbers are reproduced by the scripts under [Usage](#usage).
 
 - **Always-on idle power dominates.** About 91% of carbon comes from idle machines, so scheduling alone saves little (1.3% on the corrected demo).
@@ -120,7 +129,7 @@ An earlier demo figure of 18.24% savings came from an accounting artifact and wa
 | Plots | matplotlib (headless) |
 | Quality | pytest, pytest-cov, ruff |
 | Tooling | uv, hatchling |
-| Optional UI | Next.js (`dashboard/`), FastAPI (`src/carbon_aware_scheduling/api/`) |
+| Optional UI | Next.js 16, React 19, Tailwind 4, recharts (`dashboard/`); FastAPI (`src/carbon_aware_scheduling/api/`) |
 
 ## Quick Start
 
@@ -159,6 +168,8 @@ Results are written to `results/<experiment_name>/`.
 ```bash
 uv run pytest
 ```
+
+Want a UI instead? See [Web UI](#web-ui).
 
 ## Usage
 
@@ -224,9 +235,17 @@ uv run python scripts/k8s_gate.py --carbon-file data/processed/neso_carbon.parqu
 
 Jobs opt in with the label `carbon-gate/managed=true`, start with `spec.suspend: true`, and carry `carbon-gate/flex-seconds` and `carbon-gate/duration-seconds` annotations. The gate replays a cached trace, so it needs no live signal. See [AGENTS.md](AGENTS.md) for limits.
 
-### Optional dashboards
+## Web UI
 
-`dashboard/` (Next.js) is an interactive demo; a FastAPI backend lives in `src/carbon_aware_scheduling/api/`. Both need packages outside the core install. The Python engine is the source of truth: the dashboard's spatial routing is a separate JavaScript re-implementation.
+`dashboard/` (Next.js) is a UI over a FastAPI backend in `src/carbon_aware_scheduling/api/`. The **Live Simulator** tab posts to `/api/run`, which runs the real SimPy engine (FCFS vs Threshold or ForecastMin, optional node sleep and wake-aware placement) on a synthetic 24 h workload or on 2 weeks of real NESO GB data. The **Real Telemetry** tab shows the last `carbon-sim` run from `results/default/`. Every number comes from the Python engine.
+
+```powershell
+uv pip install -e ".[api]"
+uv run uvicorn carbon_aware_scheduling.api.main:app --port 8000   # terminal 1
+cd dashboard; npm install; npm run dev                            # terminal 2, open http://localhost:3000
+```
+
+The API allows CORS only from `localhost:3000`, `127.0.0.1:3000` and `localhost:3100`. Set `NEXT_PUBLIC_API_URL` if the API is not on port 8000. The `gb-2week` preset needs `data/processed/neso_carbon.parquet` (see `scripts/fetch_neso_carbon.py`).
 
 ## Project Layout
 
@@ -237,13 +256,15 @@ Jobs opt in with the label `carbon-gate/managed=true`, start with `spec.suspend:
 |   |-- mappings/             # Cloud region to grid zone table (tracked)
 |   |-- synthetic/            # Small deterministic demo data (tracked)
 |   |-- raw/, processed/      # External traces and caches (gitignored)
-|-- docs/                     # Status, presentation guide, Q&A sheet
+|-- dashboard/                # Next.js UI (Live Simulator, Real Telemetry)
 |-- scripts/                  # Experiments, fetchers, advisor CLI
 |-- src/carbon_aware_scheduling/
 |   |-- advisor/              # Usage replay and CCF coefficients
+|   |-- api/                  # FastAPI backend for the UI
 |   |-- data/                 # Ingestion, adapters, synthetic generation
 |   |-- energy/               # Power and carbon integration
 |   |-- evaluation/           # Metrics, optimal bound, plots
+|   |-- k8s/                  # Carbon-gate decision logic and kubectl controller
 |   |-- models/               # Task, Node, Cluster, CarbonTrace
 |   |-- scheduler/            # FCFS, Threshold, ForecastMin, spatial
 |   |-- simulation/           # SimPy engine and telemetry
@@ -270,7 +291,7 @@ The suite has three tiers: unit tests for formulas and schedulers, integration t
 - **Power is modeled, not measured.** Server power comes from a linear utilization model. Advisor mode uses Cloud Carbon Footprint coefficients, not wattmeter readings.
 - **Region mapping is an assumption.** The Azure VM trace v2 has no datacenter region, so tasks are mapped to a grid zone by assumption. The Azure pipeline exists, but `data/raw` is empty, so it has not been run on the real trace.
 - **Deadlines are synthetic.** Azure traces carry no SLA deadlines. Synthetic deadlines follow documented distributions and are tagged as synthetic.
-- **Node sleep parameters are assumptions.** The timeout, wake time, and sleep power are not measured. Schedulers are not yet wake-aware.
+- **Node sleep parameters are assumptions.** The timeout, wake time, and sleep power are not measured. Wake-aware placement is optional (`scheduler.threshold.wake_aware`) and changes results only slightly.
 - **Carbon intensity is a grid average.** It is not marginal emissions.
 - **Scope.** Resources are vCPU and memory only. Network and storage I/O are abstracted. Workloads are batch, deferrable, and non-preemptible.
 - **Deferral metric.** `deferral_count` counts a task once per deferral episode (fixed; it used to increment on every re-evaluation, e.g. 6.07 vs 0.47 average on the forecast_min demo).
@@ -285,7 +306,11 @@ Current state and history live in [AGENTS.md](AGENTS.md).
 - [x] Multi-region engine and lowest-carbon-region scheduler
 - [x] Advisor mode
 - [x] `policy: forecast_min` option in the CLI and YAML config
-- [ ] Wake-aware scheduling
+- [x] Wake-aware scheduling (optional, small effect)
+- [x] FastAPI backend and Live Simulator UI on the real engine
+- [ ] Landing page with globe and guided demos
+- [ ] Reproducible sweep with confidence intervals
+- [ ] Write-up, CI workflow, Dockerfile, tagged release
 - [ ] Run the Azure trace pipeline on the real dataset
 - [x] Local Kubernetes carbon-gate prototype (kind, trace replay)
 
