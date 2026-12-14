@@ -10,7 +10,7 @@ Trace-driven SimPy simulation platform for measuring how much carbon, cost, and 
 [![Tests](https://img.shields.io/badge/Tests-223%20passing-brightgreen)](tests)
 [![Lint](https://img.shields.io/badge/Lint-ruff-261230)](pyproject.toml)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Active-blue)](docs/PROJECT_STATUS.md)
+[![Status](https://img.shields.io/badge/Status-Active-blue)](AGENTS.md)
 
 </div>
 
@@ -97,7 +97,7 @@ Measured with this platform on the 2026-11-01 to 2026-11-14 NESO data. Numbers a
 - **Time shifting needs slack.** Savings appear only when jobs can wait hours to a day.
 - **Where beats when.** Mean carbon intensity over the period was GB 191.6, DK1 101.5, FR 51.9 gCO2e/kWh. Routing to the lowest-carbon region cut dynamic carbon by 72.7% and total carbon by 18.3%, with 0% SLA violations.
 
-An earlier demo figure of 18.24% savings came from an accounting artifact and was corrected. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+An earlier demo figure of 18.24% savings came from an accounting artifact and was corrected. See [AGENTS.md](AGENTS.md).
 
 ## Features
 
@@ -120,7 +120,7 @@ An earlier demo figure of 18.24% savings came from an accounting artifact and wa
 | Plots | matplotlib (headless) |
 | Quality | pytest, pytest-cov, ruff |
 | Tooling | uv, hatchling |
-| Optional UIs | Streamlit (`dashboard.py`), Next.js (`dashboard/`), FastAPI (`src/carbon_aware_scheduling/api/`) |
+| Optional UI | Next.js (`dashboard/`), FastAPI (`src/carbon_aware_scheduling/api/`) |
 
 ## Quick Start
 
@@ -222,11 +222,11 @@ kubectl --context kind-carbon-gate apply -f configs/k8s/demo-jobs.yaml
 uv run python scripts/k8s_gate.py --carbon-file data/processed/neso_carbon.parquet --context kind-carbon-gate --speedup 3600 --interval 1 --start 2026-11-01T15:00:00 --hours 24
 ```
 
-Jobs opt in with the label `carbon-gate/managed=true`, start with `spec.suspend: true`, and carry `carbon-gate/flex-seconds` and `carbon-gate/duration-seconds` annotations. The gate replays a cached trace, so it needs no live signal. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for limits.
+Jobs opt in with the label `carbon-gate/managed=true`, start with `spec.suspend: true`, and carry `carbon-gate/flex-seconds` and `carbon-gate/duration-seconds` annotations. The gate replays a cached trace, so it needs no live signal. See [AGENTS.md](AGENTS.md) for limits.
 
 ### Optional dashboards
 
-`dashboard.py` (Streamlit) and `dashboard/` (Next.js, with the FastAPI backend in `src/carbon_aware_scheduling/api/`) are interactive demos. They need packages outside the core install. The Python engine is the source of truth: the dashboard's spatial routing is a separate JavaScript re-implementation.
+`dashboard/` (Next.js) is an interactive demo; a FastAPI backend lives in `src/carbon_aware_scheduling/api/`. Both need packages outside the core install. The Python engine is the source of truth: the dashboard's spatial routing is a separate JavaScript re-implementation.
 
 ## Project Layout
 
@@ -277,7 +277,7 @@ The suite has three tiers: unit tests for formulas and schedulers, integration t
 
 ## Roadmap
 
-Current state and history live in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+Current state and history live in [AGENTS.md](AGENTS.md).
 
 - [x] Core simulator, FCFS and Threshold schedulers, evaluation, plots
 - [x] Real data pipeline (NESO, FR, DK, Azure ingestion code)
@@ -301,7 +301,7 @@ This project builds on the work of others. Thank you to:
 |---|---|---|
 | [Carbon Intensity API](https://carbonintensity.org.uk/) (NESO, with partners) | Great Britain half-hourly carbon intensity and forecasts | CC BY 4.0, per the [project site](https://carbonintensity.org.uk/) |
 | [Energi Data Service](https://www.energidataservice.dk/) (Energinet) | Denmark CO2 emissions data | CC BY 4.0, per its [support page](https://energidataservice.dk/support-service). Suggested credit: "Source: Energinet (www.energidataservice.dk)" |
-| [eco2mix national real-time](https://odre.opendatasoft.com/explore/dataset/eco2mix-national-tr/) (RTE, via Open Data Réseaux Énergies) | France carbon intensity | See the dataset page for its terms |
+| [eco2mix national real-time](https://odre.opendatasoft.com/explore/dataset/eco2mix-national-tr/) (RTE, via Open Data RÃ©seaux Ã‰nergies) | France carbon intensity | See the dataset page for its terms |
 | [Azure Public Dataset](https://github.com/Azure/AzurePublicDataset) (Microsoft) | VM workload traces (v2) | See the repository for its license and citation requirements |
 | [Cloud Carbon Footprint](https://www.cloudcarbonfootprint.org/docs/methodology/) (Thoughtworks) | Per-vCPU power coefficients in advisor mode | Open-source methodology, see the docs |
 | [SimPy](https://simpy.readthedocs.io/) | Discrete-event simulation engine | MIT |
