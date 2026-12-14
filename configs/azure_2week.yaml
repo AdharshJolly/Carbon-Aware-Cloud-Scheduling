@@ -1,0 +1,60 @@
+# Configuration: NESO Real Carbon Intensity + Azure VM Trace v2 sample (14 days)
+# Use this config to run with real GB grid carbon data fetched from NESO API.
+#
+# Prerequisites:
+#   uv run python scripts/fetch_neso_carbon.py --start 2026-11-01 --end 2026-11-14 --output data/processed/neso_carbon.parquet
+#   uv run python scripts/process_azure_traces.py --max-tasks 1000 --window-days 6   # needs data/raw/azure_vm_traces/
+#
+# Then run:
+#   uv run carbon-sim --config configs/azure_2week.yaml
+#
+# Assumptions: Azure V2 has no region (mapped to GB), no deadlines (SYNTHETIC slack 0.5-6 h),
+# and 91% of VMs are category "Unknown" (treated as NOT deferrable unless processed with
+# --unknown-delay-tolerant yes).
+
+simulation:
+  random_seed: 42
+  duration_hours: 336        # 14 days of real NESO data
+  time_step_seconds: 300
+
+cluster:
+  num_nodes: 48
+  node_spec:
+    cpu_cores: 32
+    memory_gb: 256
+    power_idle_watts: 150.0
+    power_max_watts: 400.0
+    region: "GB"
+
+workload:
+  dataset_type: "azure_vm"
+  trace_file: "data/processed/azure_workload.parquet"
+  num_tasks: 1000
+  arrival_rate_lambda: 2.0
+  delay_tolerant_fraction: 0.65
+
+carbon:
+  source: "neso_file"        # options: synthetic, neso_api, neso_file
+  trace_file: "data/processed/neso_carbon.parquet"
+  sim_start_utc: "2026-11-01T00:00:00Z"   # must match the NESO fetch start date
+  region: "GB"
+  diurnal_min_ci: 80.0
+  diurnal_max_ci: 350.0
+
+scheduler:
+  policy: "fcfs"
+  forecast: {type: diurnal}
+  threshold:
+    carbon_intensity_limit: 190.0    # gCO2e/kWh - about the median of the fetched trace
+    max_deferral_hours: 12.0
+    urgency_slack_threshold_seconds: 3600.0
+
+energy:
+  power_model: "linear"
+  cost_per_kwh_usd: 0.12
+  power_management: {idle_timeout_seconds: 600, wake_seconds: 120, p_sleep_watts: 10}
+
+evaluation:
+  output_dir: "results/azure_2week"
+  generate_plots: true
+  export_csv: true

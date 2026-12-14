@@ -83,6 +83,73 @@ def load_azure_vmtable(parquet_path: Path) -> pd.DataFrame:
     return df
 
 
+AZURE_VMTABLE_COLUMNS: list[str] = [
+    "vmid",
+    "subscriptionid",
+    "deploymentid",
+    "vmcreated",
+    "vmdeleted",
+    "maxcpu",
+    "avgcpu",
+    "p95maxcpu",
+    "vmcategory",
+    "vmcorecount",
+    "vmmemory",
+]
+
+
+def _bucket_to_number(value: Any) -> float:
+    """Convert an Azure core/memory bucket to a number.
+
+    The public trace stores resource sizes as buckets; the top bucket is the string
+    ">24" (cores) or ">64" (GB). It is mapped to its lower bound (24 / 64), so
+    those VMs are slightly under-sized in the simulation. This is documented, not hidden.
+    """
+    text = str(value).strip()
+    if text.startswith(">"):
+        text = text[1:]
+    return float(text)
+
+
+def read_azure_vmtable_csv(path: Path) -> pd.DataFrame:
+    """Read the headerless ``vmtable.csv(.gz)`` release file into a DataFrame.
+
+    Column names follow the Azure Public Dataset V2 schema. ``vmcorecount`` and
+    ``vmmemory`` bucket strings (">24", ">64") are converted by ``_bucket_to_number``.
+    """
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f"Azure VM trace file not found: {path}")
+    df = pd.read_csv(path, names=AZURE_VMTABLE_COLUMNS, header=None)
+    df["vmcorecount"] = df["vmcorecount"].map(_bucket_to_number)
+    df["vmmemory"] = df["vmmemory"].map(_bucket_to_number)
+    logger.info("Read Azure vmtable CSV: %s (%d rows)", path.name, len(df))
+    return df
+
+
+def load_processed_tasks(path: Path, max_tasks: int | None = None) -> list[Task]:
+    """Load Tasks from the Parquet written by ``scripts/process_azure_traces.py``."""
+    df = pd.read_parquet(Path(path), engine="pyarrow")
+    if max_tasks is not None and len(df) > max_tasks:
+        df = df.iloc[:max_tasks]
+    tasks = [
+        Task(
+            id=str(r.id),
+            arrival_time=float(r.arrival_time),
+            duration=float(r.duration),
+            cpu_request=float(r.cpu_request),
+            memory_request=float(r.memory_request),
+            deadline=float(r.deadline),
+            delay_tolerance=bool(r.delay_tolerance),
+            priority=int(r.priority),
+            region_constraints=[x for x in str(r.region_constraints).split(",") if x],
+        )
+        for r in df.itertuples(index=False)
+    ]
+    tasks.sort(key=lambda t: t.arrival_time)
+    return tasks
+
+
 def normalize_azure_vmtable(
     df: pd.DataFrame,
     trace_start_offset_seconds: float = 0.0,
@@ -93,6 +160,9 @@ def normalize_azure_vmtable(
     deadline_slack_min_seconds: float = 1800.0,
     deadline_slack_max_seconds: float = 21600.0,
     region: str = _DEFAULT_REGION,
+    window_start_seconds: float | None = None,
+    window_end_seconds: float | None = None,
+    unknown_delay_tolerant: bool = True,
 ) -> list[Task]:
     """Normalize an Azure VM table DataFrame into a list of Task objects.
 
@@ -117,6 +187,11 @@ def normalize_azure_vmtable(
         max_duration_seconds: Cap VM duration to this maximum.
         deadline_slack_min/max_seconds: Range for synthetic deadline slack.
         region: Region constraint for all generated tasks (experimental assumption).
+        window_start_seconds / window_end_seconds: Keep only VMs created inside this window
+            of the trace; arrivals are measured from window_start_seconds.
+        unknown_delay_tolerant: Whether VMs with category "Unknown" (about 91% of the
+            trace) count as delay-tolerant. ``Delay-insensitive`` is always tolerant;
+            ``Interactive`` never is.
 
     Returns:
         List of Task objects sorted by arrival_time.
@@ -134,6 +209,11 @@ def normalize_azure_vmtable(
     # Drop rows with missing critical fields
     df = df.dropna(subset=["vmcreated", "vmdeleted", "vmcorecount", "vmmemory"]).copy()
 
+    if window_start_seconds is not None:
+        df = df[df["vmcreated"].astype(float) >= window_start_seconds].copy()
+    if window_end_seconds is not None:
+        df = df[df["vmcreated"].astype(float) < window_end_seconds].copy()
+
     # Compute duration and clamp to max_duration
     df["_duration"] = df["vmdeleted"].astype(float) - df["vmcreated"].astype(float)
     df["_duration"] = df["_duration"].clip(upper=max_duration_seconds)
@@ -149,18 +229,21 @@ def normalize_azure_vmtable(
 
     # Optional random sampling
     if max_tasks is not None and len(df) > max_tasks:
+        available = len(df)
         df = df.sample(n=max_tasks, random_state=seed).reset_index(drop=True)
-        logger.info("Sampled %d tasks from %d available VMs (seed=%d)", max_tasks, len(df), seed)
+        logger.info("Sampled %d tasks from %d available VMs (seed=%d)", max_tasks, available, seed)
 
     logger.info("Normalizing %d Azure VMs into Task objects...", len(df))
 
     # Infer delay tolerance from vmcategory
-    delay_tolerant_categories = {"delay-insensitive", "batch", "unknown"}
+    delay_tolerant_categories = {"delay-insensitive", "batch"}
+    if unknown_delay_tolerant:
+        delay_tolerant_categories.add("unknown")
     if "vmcategory" in df.columns:
 
         def _is_delay_tolerant(cat: Any) -> bool:
             if pd.isna(cat):
-                return True  # Unknown -> assume deferrable
+                return unknown_delay_tolerant
             return str(cat).lower().strip() in delay_tolerant_categories
 
         df["_delay_tolerant"] = df["vmcategory"].apply(_is_delay_tolerant)
@@ -168,7 +251,10 @@ def normalize_azure_vmtable(
         df["_delay_tolerant"] = True
 
     tasks: list[Task] = []
-    trace_start = float(df["vmcreated"].min()) if len(df) > 0 else 0.0
+    if window_start_seconds is not None:
+        trace_start = float(window_start_seconds)
+    else:
+        trace_start = float(df["vmcreated"].min()) if len(df) > 0 else 0.0
 
     for i, row in df.iterrows():
         arrival = float(row["vmcreated"]) - trace_start + trace_start_offset_seconds

@@ -60,7 +60,7 @@ $$\text{Workload} \longrightarrow \text{Scheduler} \longrightarrow \text{SimPy S
 | **M2** | Real data pipeline (Azure VM traces + NESO carbon intensity) | **COMPLETE** |
 | **Upgrades** | Exact accounting, forecasts + optimal bound, node sleep, multi-region, advisor mode, kind carbon gate, ForecastMin, wake-aware | **COMPLETE** |
 | **UI** | FastAPI backend (`/api/run`) driving the real engine + Next.js dashboard (Live Simulator at `/simulator`, landing page with interactive `cobe` globe at `/`; `/api/regions` and `/api/findings` serve real data; simulator deep links from demos planned) | **IN PROGRESS** |
-| **Next** | Real Azure-trace run, reproducible sweep with confidence intervals, short write-up, packaging | Planned |
+| **Next** | Reproducible sweep with confidence intervals, short write-up, packaging (real Azure run done, see section 18) | Planned |
 
 Details and results history: section 18.
 
@@ -391,13 +391,18 @@ Real 2026-11-01..14 means (gCO2e/kWh): GB 191.6 (range 84-279), DK1 101.5 (28-19
 Commands: `uv run python scripts/fetch_grid_carbon.py --zone FR --start 2026-11-01 --end 2026-11-14 --output data/processed/fr_carbon.parquet` (zones GB, FR, DK1, DK2).
 
 ### Testing & Quality
-* 245 tests passing (Unit + Integration + E2E + Regression).
+* 249 tests passing (Unit + Integration + E2E + Regression).
 * Test coverage: 87% overall (`uv run pytest --cov=carbon_aware_scheduling`).
 * `ruff`: clean repo-wide (`ruff check .` and `ruff format --check .`).
 * No mock data fabricated for telemetry; strict separation maintained.
 
 ### Next Up
-* Real Azure-trace run on 2 weeks of NESO data, reproducible sweep with confidence intervals, short write-up, packaging (CI, Dockerfile, tag).
+* Reproducible sweep with confidence intervals, short write-up, packaging (CI, Dockerfile, tag).
+
+### Real Azure Trace Run (2026-12-14)
+`vmtable.csv.gz` (Azure Public Dataset V2, headerless CSV, 2,695,548 VMs) is read by `data/azure_loader.py` (`read_azure_vmtable_csv`; ">24" cores and ">64" GB top buckets mapped to lower bounds). `scripts/process_azure_traces.py` gained `--window-days` and `--unknown-delay-tolerant {yes,no}`; `load_processed_tasks` feeds the CLI. Verified commands: `uv run python scripts/process_azure_traces.py --max-tasks 1000 --window-days 6 --unknown-delay-tolerant no`, then `uv run carbon-sim --config configs/azure_2week.yaml` (48 nodes x 32 vCPU, sized from measured peak 1,126 vCPU).
+Real NESO 2026-11-01..14, sleep on, 1000/1000 tasks completed, 0% SLA violations. FCFS 477,100 g. Unknown VMs not deferrable (219 deferrable): Threshold 1.1%, ForecastMin 1.1%. Unknown deferrable (899): Threshold 0.2%, ForecastMin 0.8%.
+Caveats: 1,000-VM sample of 1,332,740; 91% category Unknown; SYNTHETIC deadlines (0.5 to 6 h); GB region is an assumption. Window must satisfy window + 7-day max duration <= 14 days or tasks truncate and savings are artifacts (an earlier 3.0% figure was this artifact). Tests: `tests/unit/test_azure_csv.py`.
 
 ### Multi-Region Engine (spatial shifting)
 

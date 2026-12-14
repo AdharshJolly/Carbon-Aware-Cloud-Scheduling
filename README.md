@@ -286,10 +286,28 @@ uv run ruff format --check .
 
 The suite has three tiers: unit tests for formulas and schedulers, integration tests from config to metrics, and regression tests for invariants (energy and emissions are never negative, and completion >= start >= arrival). The multi-region and advisor tests check hand-computed results.
 
+## Real Azure trace run
+
+Input: `vmtable.csv.gz` from the Azure Public Dataset V2, saved as `data/raw/azure_vm_traces/trace_data_vmtable_vmtable.csv.gz` (headerless CSV, 2,695,548 VMs). Core and memory columns are buckets; the top buckets (">24" cores, ">64" GB) are read as their lower bounds.
+
+```powershell
+uv run python scripts/process_azure_traces.py --max-tasks 1000 --window-days 6 --unknown-delay-tolerant no
+uv run carbon-sim --config configs/azure_2week.yaml
+```
+
+`--window-days 6` keeps arrivals early enough that the longest VM (7 days) still ends inside the 14-day NESO horizon; a longer window truncates tasks and fakes savings. The cluster (48 nodes x 32 vCPU x 256 GB) is sized from the measured peak of the sample (1,126 vCPU, 3,508 GB). Real NESO data, 2026-11-01 to 2026-11-14, node sleep on:
+
+| Unknown-category VMs | Deferrable VMs | FCFS (g) | Threshold (g) | ForecastMin (g) | SLA violations |
+|---|---|---|---|---|---|
+| not deferrable | 219 | 477,100 | 471,856 (1.1%) | 471,849 (1.1%) | 0% |
+| deferrable | 899 | 477,100 | 476,028 (0.2%) | 473,070 (0.8%) | 0% |
+
+All 1,000 VMs completed in every run. Caveats: 1,000 VMs sampled from 1,332,740 created in the window; 91% of VMs are category "Unknown"; deadlines are SYNTHETIC (0.5 to 6 h slack); the GB mapping is an assumption. With that little slack and a large always-on cluster, shifting moves the total by about 1% or less.
+
 ## Assumptions and Limitations
 
 - **Power is modeled, not measured.** Server power comes from a linear utilization model. Advisor mode uses Cloud Carbon Footprint coefficients, not wattmeter readings.
-- **Region mapping is an assumption.** The Azure VM trace v2 has no datacenter region, so tasks are mapped to a grid zone by assumption. The Azure pipeline exists, but `data/raw` is empty, so it has not been run on the real trace.
+- **Region mapping is an assumption.** The Azure VM trace v2 has no datacenter region, so tasks are mapped to a grid zone by assumption. The Azure pipeline has been run on the real trace (see "Real Azure trace run" below), with the GB mapping as an assumption.
 - **Deadlines are synthetic.** Azure traces carry no SLA deadlines. Synthetic deadlines follow documented distributions and are tagged as synthetic.
 - **Node sleep parameters are assumptions.** The timeout, wake time, and sleep power are not measured. Wake-aware placement is optional (`scheduler.threshold.wake_aware`) and changes results only slightly.
 - **Carbon intensity is a grid average.** It is not marginal emissions.
@@ -312,7 +330,7 @@ Current state and history live in [AGENTS.md](AGENTS.md).
 - [ ] Landing page with globe and guided demos
 - [ ] Reproducible sweep with confidence intervals
 - [ ] Write-up, CI workflow, Dockerfile, tagged release
-- [ ] Run the Azure trace pipeline on the real dataset
+- [x] Run the Azure trace pipeline on the real dataset (1,000-VM sample)
 - [x] Local Kubernetes carbon-gate prototype (kind, trace replay)
 
 ## Contributing

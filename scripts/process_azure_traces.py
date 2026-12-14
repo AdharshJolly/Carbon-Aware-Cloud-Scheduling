@@ -11,7 +11,8 @@ PREREQUISITES:
     Download Azure Public Dataset VM Traces v2 from:
     https://github.com/Azure/AzurePublicDataset/releases
 
-    Place vmtable_*.parquet files into:  data/raw/azure_vm_traces/
+    Place vmtable.csv.gz (headerless release file) or vmtable_*.parquet files into:
+    data/raw/azure_vm_traces/
 
 IMPORTANT LIMITATIONS (reproduced from azure_loader.py):
     - NO GEOGRAPHIC METADATA: Region mapping to GB is an experimental assumption.
@@ -34,7 +35,7 @@ def main() -> int:
         "--input",
         type=Path,
         default=Path("data/raw/azure_vm_traces"),
-        help="Directory containing vmtable_*.parquet files",
+        help="Directory containing vmtable*.csv.gz or vmtable_*.parquet",
     )
     parser.add_argument(
         "--output",
@@ -49,6 +50,18 @@ def main() -> int:
     )
     parser.add_argument(
         "--deadline-slack-max", type=float, default=21600.0, help="Max synthetic deadline slack (s)"
+    )
+    parser.add_argument(
+        "--window-days",
+        type=float,
+        default=14.0,
+        help="Keep VMs created in the first N days of the 30-day trace (default 14)",
+    )
+    parser.add_argument(
+        "--unknown-delay-tolerant",
+        choices=["yes", "no"],
+        default="no",
+        help='Treat VMs with category "Unknown" (~91%% of the trace) as deferrable (default no)',
     )
     parser.add_argument("--verbose", "-v", action="store_true")
     args = parser.parse_args()
@@ -74,29 +87,23 @@ def main() -> int:
         )
         return 1
 
-    parquet_files = sorted(input_dir.glob("vmtable_*.parquet"))
-    if not parquet_files:
-        parquet_files = sorted(input_dir.glob("*.parquet"))
-    if not parquet_files:
-        logger.error("No .parquet files found in %s", input_dir)
+    from carbon_aware_scheduling.data.azure_loader import read_azure_vmtable_csv
+
+    csv_files = sorted(input_dir.glob("*vmtable*.csv.gz")) + sorted(input_dir.glob("*vmtable*.csv"))
+    parquet_files = sorted(input_dir.glob("vmtable_*.parquet")) or sorted(
+        input_dir.glob("*.parquet")
+    )
+    if csv_files:
+        logger.info("Reading %s (this takes about a minute)", csv_files[0].name)
+        combined_df = read_azure_vmtable_csv(csv_files[0])
+    elif parquet_files:
+        combined_df = pd.concat(
+            [pd.read_parquet(pf, engine="pyarrow") for pf in parquet_files], ignore_index=True
+        )
+    else:
+        logger.error("No vmtable CSV(.gz) or Parquet files found in %s", input_dir)
         return 1
-
-    logger.info("Found %d Parquet files in %s", len(parquet_files), input_dir)
-
-    # Load and concatenate files (up to max_tasks)
-    all_dfs = []
-    total_rows = 0
-    for pf in parquet_files:
-        logger.info("Loading: %s", pf.name)
-        df = pd.read_parquet(pf, engine="pyarrow")
-        all_dfs.append(df)
-        total_rows += len(df)
-        if args.max_tasks and total_rows >= args.max_tasks * 3:
-            logger.info("Loaded enough rows (%d), stopping early", total_rows)
-            break
-
-    combined_df = pd.concat(all_dfs, ignore_index=True)
-    logger.info("Combined: %d rows from %d files", len(combined_df), len(all_dfs))
+    logger.info("Loaded %d VM rows", len(combined_df))
 
     tasks = normalize_azure_vmtable(
         combined_df,
@@ -104,6 +111,9 @@ def main() -> int:
         seed=args.seed,
         deadline_slack_min_seconds=args.deadline_slack_min,
         deadline_slack_max_seconds=args.deadline_slack_max,
+        window_start_seconds=0.0,
+        window_end_seconds=args.window_days * 86400.0,
+        unknown_delay_tolerant=args.unknown_delay_tolerant == "yes",
     )
     logger.info("Normalized %d tasks", len(tasks))
 

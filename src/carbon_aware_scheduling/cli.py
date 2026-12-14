@@ -82,16 +82,11 @@ def build_workload_and_carbon(cfg: dict):
     if dataset_type == "azure_vm":
         from pathlib import Path
 
-        from carbon_aware_scheduling.data.azure_loader import load_azure_tasks
+        from carbon_aware_scheduling.data.azure_loader import load_processed_tasks
 
         trace_file = Path(workload_cfg["trace_file"])
-        logger.info("Loading Azure VM workload from: %s", trace_file)
-        tasks = load_azure_tasks(
-            parquet_path=trace_file,
-            max_tasks=int(workload_cfg.get("num_tasks", 500)),
-            seed=seed,
-            region=region,
-        )
+        logger.info("Loading processed Azure VM workload from: %s", trace_file)
+        tasks = load_processed_tasks(trace_file, max_tasks=int(workload_cfg.get("num_tasks", 500)))
     else:
         tasks = generate_synthetic_workload(
             num_tasks=int(workload_cfg["num_tasks"]),
