@@ -80,6 +80,9 @@ class SimulationResult:
     dynamic_energy_kwh: float = 0.0
     idle_carbon_gco2: float = 0.0
     dynamic_carbon_gco2: float = 0.0
+    # Per-region totals (idle + dynamic); single-region runs have one entry.
+    carbon_by_region: dict = field(default_factory=dict)
+    energy_by_region: dict = field(default_factory=dict)
     metadata: dict = field(default_factory=dict)
 
     @property
@@ -123,6 +126,7 @@ class SimulationEngine:
         random_seed: int = 42,
         forecaster=None,
         power_management: PowerManagement | None = None,
+        region_traces: dict | None = None,
     ) -> None:
         self.cluster = cluster
         self.carbon_trace = carbon_trace
@@ -134,6 +138,9 @@ class SimulationEngine:
         self.random_seed = random_seed
         self.forecaster = forecaster
         self.power_management = power_management
+        # Optional per-region carbon traces keyed by Node.region. Nodes in a region without an
+        # entry fall back to ``carbon_trace``.
+        self.region_traces = dict(region_traces) if region_traces else {}
         self._telemetry: list[TelemetryRecord] = []
         self._dispatch_event = None
         self._env = None
@@ -148,6 +155,22 @@ class SimulationEngine:
         self._asleep: set[str] = set()
         self._idle_epoch: dict[str, int] = {}
         self._wake_count = 0
+        self._region_g: dict[str, float] = {}
+        self._region_kwh: dict[str, float] = {}
+
+    def _trace_for(self, node):
+        return self.region_traces.get(node.region, self.carbon_trace)
+
+    def _all_traces(self) -> list:
+        return [self.carbon_trace, *self.region_traces.values()]
+
+    def _next_change(self, t: float) -> float | None:
+        changes = [c for tr in self._all_traces() if (c := tr.get_next_change_time(t)) is not None]
+        return min(changes) if changes else None
+
+    def _mean_ci(self, t: float) -> float:
+        traces = list(self.region_traces.values()) or [self.carbon_trace]
+        return sum(tr.get_intensity(t) for tr in traces) / len(traces)
 
     def _node_floor_watts(self, node) -> float:
         """Power a node draws with no load: idle when awake, sleep power when asleep."""
@@ -178,18 +201,23 @@ class SimulationEngine:
         """
         t = self._last_t
         while t < now - 1e-12:
-            nxt = self.carbon_trace.get_next_change_time(t)
+            nxt = self._next_change(t)
             seg_end = now if nxt is None else min(now, nxt)
             dt = seg_end - t
-            ci = self.carbon_trace.get_intensity(t)
             for node in self.cluster.nodes.values():
+                ci = self._trace_for(node).get_intensity(t)
                 floor = self._node_floor_watts(node)
                 e_idle = calculate_interval_energy(floor, dt)
                 e_dyn = calculate_interval_energy(max(0.0, self._node_power(node) - floor), dt)
                 self._idle_kwh += e_idle
                 self._dyn_kwh += e_dyn
-                self._idle_g += calculate_interval_emissions(e_idle, ci)
-                self._dyn_g += calculate_interval_emissions(e_dyn, ci)
+                g_idle = calculate_interval_emissions(e_idle, ci)
+                g_dyn = calculate_interval_emissions(e_dyn, ci)
+                self._idle_g += g_idle
+                self._dyn_g += g_dyn
+                reg = node.region
+                self._region_g[reg] = self._region_g.get(reg, 0.0) + g_idle + g_dyn
+                self._region_kwh[reg] = self._region_kwh.get(reg, 0.0) + e_idle + e_dyn
                 if e_dyn > 0.0 and node.cpu_allocated > 0.0:
                     for task in node.active_tasks.values():
                         share = e_dyn * task.cpu_request / node.cpu_allocated
@@ -259,7 +287,7 @@ class SimulationEngine:
                 sim_time=now,
                 cluster_power_watts=sum(self._node_power(n) for n in self.cluster.nodes.values()),
                 interval_energy_kwh=total_kwh - prev_kwh,
-                carbon_intensity_gco2_kwh=self.carbon_trace.get_intensity(now),
+                carbon_intensity_gco2_kwh=self._mean_ci(now),
                 interval_carbon_gco2=total_g - prev_g,
                 active_task_count=self.cluster.active_task_count,
                 cpu_utilization=self.cluster.cluster_cpu_utilization,
@@ -291,6 +319,7 @@ class SimulationEngine:
 
             view = ForecastView(self.carbon_trace, self.forecaster)
         self.scheduler.bind(self.cluster, view, self._trigger_dispatch)
+        self.scheduler.region_traces = self.region_traces or None
         self.scheduler.clear_decision_records()
         self.scheduler.queue = []
 
@@ -346,6 +375,8 @@ class SimulationEngine:
             dynamic_energy_kwh=self._dyn_kwh,
             idle_carbon_gco2=self._idle_g,
             dynamic_carbon_gco2=self._dyn_g,
+            carbon_by_region=dict(self._region_g),
+            energy_by_region=dict(self._region_kwh),
             metadata={
                 "random_seed": self.random_seed,
                 "sim_duration_seconds": self.sim_duration_seconds,

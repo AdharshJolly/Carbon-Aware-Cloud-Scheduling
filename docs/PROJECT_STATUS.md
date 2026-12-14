@@ -85,3 +85,28 @@ Commands: `uv run python scripts/fetch_grid_carbon.py --zone FR --start 2026-11-
 
 ## Next Up
 * **M3: Research Experiments Matrix** (Adaptive thresholds, Slack Sweeps, Comparative baselines).
+
+## Multi-Region Engine (spatial shifting)
+
+`SimulationEngine(..., region_traces={region: CarbonTrace})` charges each node's energy at its own
+region's intensity (nodes in unlisted regions use `carbon_trace`). `SimulationResult` gains
+`carbon_by_region` / `energy_by_region`. `LowestCarbonRegionScheduler` is FCFS ordering that
+places each task in the feasible region with the lowest current CI (respects
+`Task.region_constraints`; never delays). Single-trace runs are unchanged (regression-tested).
+Tests: `tests/regression/test_multi_region.py` (hand-computed, 5 tests).
+
+Real data, 14 days from 2026-11-01, 8 nodes per region, sleep on, synthetic workload
+(`uv run python scripts/spatial_compare.py --config configs/neso_2week.yaml`):
+
+| Setup | Total g | Dynamic g | SLA viol. |
+|---|---|---|---|
+| GB only, FCFS | 14,635 | 2,611 | 0% |
+| 3 regions (GB/FR/DK1), FCFS first-fit | 18,777 | 2,611 | 0% |
+| 3 regions, lowest-CI region | 11,960 | 712 | 0% |
+
+- Dynamic (workload) carbon falls 72.7% when tasks can run in FR/DK1.
+- Total falls only 18.3%: each extra region's sleeping nodes draw 10 W (assumed), which adds
+  about 4,100 g. Spatial shifting pays only if idle capacity elsewhere is cheap or already exists.
+- Caveats: grid CI methodologies differ per source; cloud-region -> grid-zone map is an
+  assumption; no data-transfer cost, latency, or data-residency model; the workload is
+  synthetic and every task is allowed in all three regions.
