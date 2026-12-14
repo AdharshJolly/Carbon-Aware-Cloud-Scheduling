@@ -44,7 +44,7 @@ dev = [
 api = [
     "fastapi>=0.110.0",
     "uvicorn>=0.29.0",
-    "httpx2",
+    "httpx2>=2.0.0",
 ]
 analysis = [
     "scipy>=1.12.0",
