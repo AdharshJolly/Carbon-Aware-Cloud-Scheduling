@@ -527,6 +527,21 @@ class TestThresholdScheduler:
         assert dec.threshold_ci == 200.0
         assert dec.deferral_duration == 0.0
 
+    def test_deferral_counted_once_per_episode(self) -> None:
+        """Re-evaluating a waiting task must not inflate its deferral count."""
+        scheduler = ThresholdScheduler(carbon_intensity_limit=200.0)
+        cluster = Cluster([create_mock_node("n1", cpu=8.0, memory=16.0)])
+        trace = create_mock_carbon_trace([0.0, 1800.0, 3600.0], [350.0, 120.0, 250.0])
+        scheduler.bind(cluster, trace)
+        task = create_mock_task(
+            "t1", arrival=0.0, duration=100.0, deadline=5000.0, delay_tolerance=True
+        )
+        scheduler.on_task_arrival(task, current_time=0.0)
+
+        for t in (0.0, 300.0, 600.0, 900.0):
+            assert scheduler.schedule_queue(current_time=t) == []
+        assert task.deferral_count == 1
+
     def test_threshold_high_carbon_deferral_with_cleaner_slot(self) -> None:
         """Verify task deferral when current CI > threshold and cleaner slot exists in forecast."""
         scheduler = ThresholdScheduler(carbon_intensity_limit=200.0)

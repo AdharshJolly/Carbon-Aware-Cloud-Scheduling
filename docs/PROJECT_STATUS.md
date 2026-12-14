@@ -25,7 +25,7 @@
 * Previously each task was charged its whole node's power at completion and carbon at its start-time intensity. Co-located tasks were double-charged and idle nodes were charged nothing, which produced fake "savings".
 * Now `SimulationEngine` integrates energy and carbon exactly between events, split at carbon-intensity changes. Idle energy is cluster-level; dynamic energy is attributed to tasks by vCPU share. Total = idle + dynamic. Pinned by `tests/regression/test_accounting.py`.
 * **Corrected demo result** (`configs/default.yaml`, synthetic data, 30 tasks, 4 nodes): FCFS 2342.0 gCO2e vs Threshold 2310.7 gCO2e = **1.3% savings** at identical energy (10.43 kWh). The earlier 18.24% figure was an accounting artifact and must not be cited.
-* Remaining known issues: the forecast is a perfect-foresight oracle (reads the actuals); `deferral_count` increments on every re-evaluation; Azure `unknown` VM category is treated as delay-tolerant.
+* Remaining known issues: the forecast is a perfect-foresight oracle (reads the actuals); (fixed: `deferral_count` now counts once per deferral episode, forecast_min demo avg 6.07 -> 0.47); Azure `unknown` VM category is treated as delay-tolerant.
 
 ## Optimality Bound (2026-12-14)
 * `evaluation/optimal.py` computes an exact offline LOWER BOUND on dynamic carbon (perfect knowledge of the trace, capacity ignored). Run: `uv run python scripts/optimality_gap.py --config configs/default.yaml`.

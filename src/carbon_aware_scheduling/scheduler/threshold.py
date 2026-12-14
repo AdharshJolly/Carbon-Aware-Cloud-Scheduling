@@ -299,7 +299,10 @@ class ThresholdScheduler(BaseScheduler):
                 if has_lower and target_time > (current_time + 1e-6):
                     # Lower-CI window exists -> DEFER
                     defer_duration = target_time - current_time
-                    task.deferral_count += 1
+                    # Count a task once per deferral episode, not on every re-evaluation
+                    # while it is already waiting for its target slot.
+                    if task.id not in self._target_wakeups:
+                        task.deferral_count += 1
                     remaining_queue.append(task)
                     self._target_wakeups[task.id] = target_time
 

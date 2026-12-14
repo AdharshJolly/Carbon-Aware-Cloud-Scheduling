@@ -271,7 +271,7 @@ The suite has three tiers: unit tests for formulas and schedulers, integration t
 - **Node sleep parameters are assumptions.** The timeout, wake time, and sleep power are not measured. Schedulers are not yet wake-aware.
 - **Carbon intensity is a grid average.** It is not marginal emissions.
 - **Scope.** Resources are vCPU and memory only. Network and storage I/O are abstracted. Workloads are batch, deferrable, and non-preemptible.
-- **Known metric issue.** `deferral_count` inflates the average-deferral metric.
+- **Deferral metric.** `deferral_count` counts a task once per deferral episode (fixed; it used to increment on every re-evaluation, e.g. 6.07 vs 0.47 average on the forecast_min demo).
 
 ## Roadmap
 
