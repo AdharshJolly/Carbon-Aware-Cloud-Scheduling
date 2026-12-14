@@ -21,10 +21,59 @@
   * Normalization logic explicitly accounts for assumed GB region mapping and generates synthetic SLAs.
   * CLI updated to parse `source: "neso_api"` / `"neso_file"` and `dataset_type: "azure_vm"`.
 
+## Accounting Fix (2026-12-14)
+* Previously each task was charged its whole node's power at completion and carbon at its start-time intensity. Co-located tasks were double-charged and idle nodes were charged nothing, which produced fake "savings".
+* Now `SimulationEngine` integrates energy and carbon exactly between events, split at carbon-intensity changes. Idle energy is cluster-level; dynamic energy is attributed to tasks by vCPU share. Total = idle + dynamic. Pinned by `tests/regression/test_accounting.py`.
+* **Corrected demo result** (`configs/default.yaml`, synthetic data, 30 tasks, 4 nodes): FCFS 2342.0 gCO2e vs Threshold 2310.7 gCO2e = **1.3% savings** at identical energy (10.43 kWh). The earlier 18.24% figure was an accounting artifact and must not be cited.
+* Remaining known issues: the forecast is a perfect-foresight oracle (reads the actuals); `deferral_count` increments on every re-evaluation; Azure `unknown` VM category is treated as delay-tolerant.
+
+## Optimality Bound (2026-12-14)
+* `evaluation/optimal.py` computes an exact offline LOWER BOUND on dynamic carbon (perfect knowledge of the trace, capacity ignored). Run: `uv run python scripts/optimality_gap.py --config configs/default.yaml`.
+* Demo result: dynamic carbon is only ~9% of total (221.6 of 2342 g); idle nodes dominate. Threshold captures 71% of the shiftable saving (14.1% of 19.9% possible on dynamic carbon), but that is ~1.3% of total. With always-on nodes, shifting cannot move the total much; consolidation/power-down is the lever to test next.
+
+## Forecast Realism (2026-12-14)
+* `models/forecast.py`: schedulers can be bound to a `ForecastView` so lookahead uses a forecaster (perfect | noisy | diurnal | persistence) while accounting stays on actuals. Config: `scheduler.forecast: {type: noisy, sigma_base: 0.05, sigma_per_hour: 0.02}`. Noise parameters are assumptions, not measured NESO errors. Without a `forecast` key the old oracle behaviour remains.
+* `uv run python scripts/forecast_sweep.py --config configs/default.yaml` (24 h synthetic demo): captured share of the shiftable saving is 71% oracle, 68% mild noise, 56% heavy noise. Diurnal shows 0% only because a 24 h run has no history; it needs a multi-day trace.
+
+## Node Consolidation (2026-12-14)
+* `SimulationEngine(power_management=PowerManagement(idle_timeout_seconds, wake_seconds, p_sleep_watts))`; config key `energy.power_management`. Idle nodes sleep after the timeout; a task placed on a sleeping node wakes it (node draws idle power, task starts after `wake_seconds`; dynamic power during wake is attributed to the waiting task). All three values are assumptions. First-fit placement already packs low-id nodes, so high-id nodes sleep. Pinned by `tests/regression/test_power_management.py`.
+* `uv run python scripts/consolidation_compare.py --config configs/consolidation_demo.yaml` (24 h synthetic demo): always-on FCFS 2342 g; sleep FCFS 938 g (-59.9%); sleep Threshold 920 g (-60.7%). Sleeping nodes gives ~60%; carbon-aware shifting adds only ~0.8 points on top, and Threshold wakes nodes more often (13 vs 9). On this workload, infrastructure power management matters far more than carbon-aware timing.
+
+## Real GB Data Run (2026-12-14)
+* First run on real data: 14 days of NESO actuals (2026-11-01 to 2026-11-14, 672 half-hours, mean 191.6 g/kWh, range 84-279) fetched with `scripts/fetch_neso_carbon.py` into `data/processed/neso_carbon.parquet` (gitignored). Config: `configs/neso_2week.yaml` (400 SYNTHETIC tasks, 8 nodes, diurnal forecast, sleep enabled). Azure traces are still not downloaded.
+* With the synthetic slack distribution (median 3 h), the offline bound allows only 3.0% dynamic-carbon savings. Threshold realises ~0.5% (diurnal forecast) and ~0.4% with a perfect forecast. The slack sweep (offline bound, delay-tolerant tasks, extra slack): +3 h 5.5%, +12 h 10.2%, +24 h 13.8%, +72 h 23.5%.
+* Totals: always-on FCFS 79.8 kg; sleep FCFS 14.6 kg (-81.7%); sleep Threshold 14.58 kg. Carbon-aware shifting is invisible next to sleeping nodes at this slack.
+* Takeaway: GB intensity varies little within a few hours (avg daily range ~70 g/kWh), so shifting only pays with day-scale slack or spatial shifting across regions. That is the case for step 3 (multi-region).
+
+## Slack Sweep (2026-12-14)
+`uv run python scripts/slack_sweep.py --config configs/neso_2week.yaml` (config keys `workload.slack_min_hours` / `slack_max_hours`, SYNTHETIC uniform slack; Threshold max deferral = max slack). Dynamic-carbon savings, real NESO 14 days:
+
+| Max slack | Bound | Threshold + oracle | Threshold + diurnal |
+|---|---|---|---|
+| 6 h | 4.7% | 0.4% | 0.0% |
+| 12 h | 8.0% | 1.4% | 0.0% |
+| 24 h | 12.8% | 2.9% | 1.1% |
+| 48 h | 17.1% | 4.0% | 2.1% |
+| 72 h | 20.3% | 5.1% | 2.6% |
+
+**ForecastMinScheduler** (`scheduler/forecast_min.py`, no fixed limit; starts each delay-tolerant task in the lowest mean-forecast-CI window inside its slack, 2% minimum improvement) on the same runs:
+
+| Max slack | Bound | FMin + oracle | FMin + diurnal |
+|---|---|---|---|
+| 6 h | 4.7% | 1.0% | 0.6% |
+| 12 h | 8.0% | 3.5% | 1.6% |
+| 24 h | 12.8% | 7.0% | 3.1% |
+| 48 h | 17.1% | 10.0% | 4.5% |
+| 72 h | 20.3% | 12.2% | 5.4% |
+
+It roughly doubles Threshold's savings (oracle: 5.1% to 12.2% at 72 h, about 60% of the bound) with 0% SLA violations. With the realistic diurnal forecast the gain is smaller (2.6% to 5.4%): forecast quality is now the limiting factor. The remaining gap to the bound is capacity contention (the bound ignores it) plus forecast error.
+
+The fixed-limit Threshold policy captures only ~25% of the bound even with an oracle. Headroom exists for a smarter policy (e.g. forecast-minimum waiting). All values are dynamic carbon only; idle carbon is unaffected.
+
 ## Testing & Quality
-* 141 tests passing (Unit + E2E).
-* Test coverage is >85% across all core modules.
-* `ruff` linting and formatting are 100% clean.
+* 206 tests passing (Unit + Integration + E2E + Regression).
+* Test coverage: 87% overall (`uv run pytest --cov=carbon_aware_scheduling`).
+* `ruff`: files touched by the accounting fix are clean; 28 lint errors and 2 unformatted files remain elsewhere (e.g. `api/main.py`) and predate it.
 * No mock data fabricated for telemetry; strict separation maintained.
 
 ## Next Up

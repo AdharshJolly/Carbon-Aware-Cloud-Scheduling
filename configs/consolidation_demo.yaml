@@ -1,0 +1,49 @@
+# Default Configuration: Carbon-Aware Cloud Resource Scheduling Platform
+
+simulation:
+  random_seed: 42
+  duration_hours: 24
+  time_step_seconds: 60
+
+cluster:
+  num_nodes: 4
+  node_spec:
+    cpu_cores: 16
+    memory_gb: 64
+    power_idle_watts: 100.0
+    power_max_watts: 250.0
+    region: "UK-South"
+
+workload:
+  dataset_type: "synthetic"  # options: synthetic, azure_vm
+  trace_file: "data/synthetic/demo_workload.parquet"
+  num_tasks: 30
+  arrival_rate_lambda: 1.5
+  delay_tolerant_fraction: 0.6
+
+carbon:
+  source: "synthetic"  # options: synthetic, neso_api, neso_file
+  trace_file: "data/synthetic/demo_carbon.parquet"
+  region: "GB"
+  diurnal_min_ci: 120.0  # gCO2e/kWh
+  diurnal_max_ci: 320.0  # gCO2e/kWh
+
+scheduler:
+  policy: "fcfs"  # options: fcfs, threshold
+  threshold:
+    carbon_intensity_limit: 200.0  # gCO2e/kWh
+    max_deferral_hours: 6.0
+    urgency_slack_threshold_seconds: 1800.0
+
+energy:
+  power_model: "linear"  # P(u) = P_idle + (P_max - P_idle) * u
+  cost_per_kwh_usd: 0.15
+  power_management:  # modelling assumptions, not measured values
+    idle_timeout_seconds: 600
+    wake_seconds: 120
+    p_sleep_watts: 10
+
+evaluation:
+  output_dir: "results/consolidation"
+  generate_plots: true
+  export_csv: true

@@ -21,6 +21,20 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class PowerManagement:
+    """Optional node sleep policy (policy-independent; applies to every scheduler).
+
+    A node with no running tasks for ``idle_timeout_seconds`` goes to sleep and draws
+    ``p_sleep_watts``. Placing a task on a sleeping node wakes it: the node draws idle power
+    and the task starts ``wake_seconds`` later. All three values are modelling assumptions.
+    """
+
+    idle_timeout_seconds: float = 600.0
+    wake_seconds: float = 120.0
+    p_sleep_watts: float = 10.0
+
+
 @dataclass
 class TelemetryRecord:
     """Single periodic telemetry snapshot for the simulation monitor."""
@@ -60,6 +74,12 @@ class SimulationResult:
     completed_tasks: int = 0
     sla_violated_tasks: int = 0
     deferred_tasks: int = 0
+    wake_count: int = 0
+    # Accounting breakdown: total = idle + dynamic (cluster-wide, whole sim window).
+    idle_energy_kwh: float = 0.0
+    dynamic_energy_kwh: float = 0.0
+    idle_carbon_gco2: float = 0.0
+    dynamic_carbon_gco2: float = 0.0
     metadata: dict = field(default_factory=dict)
 
     @property
@@ -101,6 +121,8 @@ class SimulationEngine:
         power_model: str = "linear",
         monitor_interval_seconds: float = 300.0,
         random_seed: int = 42,
+        forecaster=None,
+        power_management: PowerManagement | None = None,
     ) -> None:
         self.cluster = cluster
         self.carbon_trace = carbon_trace
@@ -110,9 +132,71 @@ class SimulationEngine:
         self.power_model = power_model
         self.monitor_interval_seconds = float(monitor_interval_seconds)
         self.random_seed = random_seed
+        self.forecaster = forecaster
+        self.power_management = power_management
         self._telemetry: list[TelemetryRecord] = []
         self._dispatch_event = None
         self._env = None
+        self._reset_accounting()
+
+    def _reset_accounting(self) -> None:
+        self._last_t = 0.0
+        self._idle_kwh = 0.0
+        self._dyn_kwh = 0.0
+        self._idle_g = 0.0
+        self._dyn_g = 0.0
+        self._asleep: set[str] = set()
+        self._idle_epoch: dict[str, int] = {}
+        self._wake_count = 0
+
+    def _node_floor_watts(self, node) -> float:
+        """Power a node draws with no load: idle when awake, sleep power when asleep."""
+        if node.id in self._asleep and self.power_management is not None:
+            return self.power_management.p_sleep_watts
+        return node.p_idle
+
+    def _node_power(self, node) -> float:
+        if node.id in self._asleep:
+            return self._node_floor_watts(node)
+        return calculate_node_power(node, model=self.power_model)
+
+    def _sleep_watcher(self, env, node):
+        """Put ``node`` to sleep after the idle timeout unless it was used meanwhile."""
+        epoch = self._idle_epoch.get(node.id, 0)
+        yield env.timeout(self.power_management.idle_timeout_seconds)
+        if self._idle_epoch.get(node.id, 0) == epoch and not node.active_tasks:
+            self._accrue(env.now)
+            self._asleep.add(node.id)
+
+    def _accrue(self, now: float) -> None:
+        """Integrate energy and carbon from the last accounting time up to ``now``.
+
+        Cluster state is constant between events, so power is constant within each
+        segment; segments are additionally split at every carbon-intensity change so
+        emissions use the intensity actually in force. Idle power is charged to the
+        cluster; dynamic power is attributed to running tasks by vCPU share of their node.
+        """
+        t = self._last_t
+        while t < now - 1e-12:
+            nxt = self.carbon_trace.get_next_change_time(t)
+            seg_end = now if nxt is None else min(now, nxt)
+            dt = seg_end - t
+            ci = self.carbon_trace.get_intensity(t)
+            for node in self.cluster.nodes.values():
+                floor = self._node_floor_watts(node)
+                e_idle = calculate_interval_energy(floor, dt)
+                e_dyn = calculate_interval_energy(max(0.0, self._node_power(node) - floor), dt)
+                self._idle_kwh += e_idle
+                self._dyn_kwh += e_dyn
+                self._idle_g += calculate_interval_emissions(e_idle, ci)
+                self._dyn_g += calculate_interval_emissions(e_dyn, ci)
+                if e_dyn > 0.0 and node.cpu_allocated > 0.0:
+                    for task in node.active_tasks.values():
+                        share = e_dyn * task.cpu_request / node.cpu_allocated
+                        task.energy_consumed_kwh += share
+                        task.carbon_emissions_gco2 += calculate_interval_emissions(share, ci)
+            t = seg_end
+        self._last_t = max(self._last_t, now)
 
     def _trigger_dispatch(self) -> None:
         if self._dispatch_event is not None and not self._dispatch_event.triggered:
@@ -124,20 +208,21 @@ class SimulationEngine:
         self.scheduler.on_task_arrival(task, env.now)
 
     def _task_execution_process(self, env, task, node):
+        self._accrue(env.now)
+        wake_delay = 0.0
+        if node.id in self._asleep:
+            self._asleep.discard(node.id)
+            self._wake_count += 1
+            wake_delay = self.power_management.wake_seconds
+        self._idle_epoch[node.id] = self._idle_epoch.get(node.id, 0) + 1
+        self.cluster.allocate(task, node)
+        if wake_delay > 0.0:
+            yield env.timeout(wake_delay)
+            self._accrue(env.now)
         task.status = TaskStatus.RUNNING
         task.start_time = env.now
-        self.cluster.allocate(task, node)
-        t_start = env.now
         yield env.timeout(task.duration)
-        t_end = env.now
-
-        task_power_w = calculate_node_power(node, model=self.power_model)
-        task_energy_kwh = calculate_interval_energy(task_power_w, t_end - t_start)
-        ci = self.carbon_trace.get_intensity(t_start)
-        task_carbon = calculate_interval_emissions(task_energy_kwh, ci)
-
-        task.energy_consumed_kwh = task_energy_kwh
-        task.carbon_emissions_gco2 = task_carbon
+        self._accrue(env.now)
         task.completion_time = env.now
 
         if task.completion_time > (task.deadline + 1e-9):
@@ -146,6 +231,8 @@ class SimulationEngine:
             task.status = TaskStatus.COMPLETED
 
         self.cluster.release(task, node)
+        if self.power_management is not None and not node.active_tasks:
+            env.process(self._sleep_watcher(env, node))
         self.scheduler.on_task_completion(task, env.now)
 
     def _dispatch_loop(self, env):
@@ -164,30 +251,29 @@ class SimulationEngine:
             else:
                 yield self._dispatch_event | env.timeout(60.0)
 
-    def _monitor_process(self, env):
-        prev_time = env.now
-        while True:
-            yield env.timeout(self.monitor_interval_seconds)
-            now = env.now
-            interval_seconds = now - prev_time
-            cluster_power_w = sum(
-                calculate_node_power(n, model=self.power_model) for n in self.cluster.nodes.values()
-            )
-            interval_energy_kwh = calculate_interval_energy(cluster_power_w, interval_seconds)
-            ci = self.carbon_trace.get_intensity(now)
-            interval_carbon = calculate_interval_emissions(interval_energy_kwh, ci)
-            record = TelemetryRecord(
+    def _record_telemetry(self, now: float, prev_kwh: float, prev_g: float) -> None:
+        total_kwh = self._idle_kwh + self._dyn_kwh
+        total_g = self._idle_g + self._dyn_g
+        self._telemetry.append(
+            TelemetryRecord(
                 sim_time=now,
-                cluster_power_watts=cluster_power_w,
-                interval_energy_kwh=interval_energy_kwh,
-                carbon_intensity_gco2_kwh=ci,
-                interval_carbon_gco2=interval_carbon,
+                cluster_power_watts=sum(self._node_power(n) for n in self.cluster.nodes.values()),
+                interval_energy_kwh=total_kwh - prev_kwh,
+                carbon_intensity_gco2_kwh=self.carbon_trace.get_intensity(now),
+                interval_carbon_gco2=total_g - prev_g,
                 active_task_count=self.cluster.active_task_count,
                 cpu_utilization=self.cluster.cluster_cpu_utilization,
                 memory_utilization=self.cluster.cluster_memory_utilization,
             )
-            self._telemetry.append(record)
-            prev_time = now
+        )
+
+    def _monitor_process(self, env):
+        while True:
+            prev_kwh = self._idle_kwh + self._dyn_kwh
+            prev_g = self._idle_g + self._dyn_g
+            yield env.timeout(self.monitor_interval_seconds)
+            self._accrue(env.now)
+            self._record_telemetry(env.now, prev_kwh, prev_g)
 
     def run(self) -> SimulationResult:
         """Execute the full simulation and return a SimulationResult."""
@@ -197,8 +283,14 @@ class SimulationEngine:
         env = simpy.Environment()
         self._env = env
         self._telemetry = []
+        self._reset_accounting()
 
-        self.scheduler.bind(self.cluster, self.carbon_trace, self._trigger_dispatch)
+        view = self.carbon_trace
+        if self.forecaster is not None:
+            from carbon_aware_scheduling.models.forecast import ForecastView
+
+            view = ForecastView(self.carbon_trace, self.forecaster)
+        self.scheduler.bind(self.cluster, view, self._trigger_dispatch)
         self.scheduler.clear_decision_records()
         self.scheduler.queue = []
 
@@ -211,9 +303,19 @@ class SimulationEngine:
         for task in tasks:
             env.process(self._task_arrival_process(env, task))
 
+        if self.power_management is not None:
+            for node in self.cluster.nodes.values():
+                env.process(self._sleep_watcher(env, node))
         env.process(self._dispatch_loop(env))
         env.process(self._monitor_process(env))
         env.run(until=self.sim_duration_seconds)
+
+        # Close the accounting window at the end of the simulation horizon.
+        prev_kwh = sum(r.interval_energy_kwh for r in self._telemetry)
+        prev_g = sum(r.interval_carbon_gco2 for r in self._telemetry)
+        self._accrue(self.sim_duration_seconds)
+        if self._last_t - (self._telemetry[-1].sim_time if self._telemetry else 0.0) > 1e-9:
+            self._record_telemetry(self.sim_duration_seconds, prev_kwh, prev_g)
 
         # Mark tasks still in queue at sim end as SLA violated
         for task in tasks:
@@ -221,8 +323,8 @@ class SimulationEngine:
                 task.status = TaskStatus.SLA_VIOLATED
                 task.completion_time = self.sim_duration_seconds
 
-        total_energy = sum(t.energy_consumed_kwh for t in tasks)
-        total_carbon = sum(t.carbon_emissions_gco2 for t in tasks)
+        total_energy = self._idle_kwh + self._dyn_kwh
+        total_carbon = self._idle_g + self._dyn_g
         completed_times = [t.completion_time for t in tasks if t.completion_time is not None]
         makespan = max(completed_times) if completed_times else 0.0
         completed = sum(1 for t in tasks if t.status == TaskStatus.COMPLETED)
@@ -239,6 +341,11 @@ class SimulationEngine:
             completed_tasks=completed,
             sla_violated_tasks=violated,
             deferred_tasks=deferred,
+            wake_count=self._wake_count,
+            idle_energy_kwh=self._idle_kwh,
+            dynamic_energy_kwh=self._dyn_kwh,
+            idle_carbon_gco2=self._idle_g,
+            dynamic_carbon_gco2=self._dyn_g,
             metadata={
                 "random_seed": self.random_seed,
                 "sim_duration_seconds": self.sim_duration_seconds,

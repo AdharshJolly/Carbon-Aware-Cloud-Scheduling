@@ -205,6 +205,13 @@ uv run carbon-sim --config configs/default.yaml
 ## 9. Data Processing & Generation Commands
 
 ```powershell
+# Analysis scripts (all take --config; verified working)
+uv run python scripts/optimality_gap.py --config configs/default.yaml
+uv run python scripts/forecast_sweep.py --config configs/neso_2week.yaml
+uv run python scripts/consolidation_compare.py --config configs/neso_2week.yaml
+uv run python scripts/slack_sweep.py --config configs/neso_2week.yaml
+uv run python scripts/fetch_neso_carbon.py --start 2026-11-01 --end 2026-11-14 --output data/processed/neso_carbon.parquet
+
 # Generate deterministic synthetic workload and carbon traces (Planned for Milestone 1E)
 # uv run python scripts/generate_synthetic_data.py --output data/synthetic/demo_workload.parquet --days 3
 
