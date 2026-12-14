@@ -59,7 +59,7 @@ $$\text{Workload} \longrightarrow \text{Scheduler} \longrightarrow \text{SimPy S
 | **M0–M1** | Skeleton, domain models, energy/carbon engines, FCFS + Threshold, SimPy core, evaluation, CLI | **COMPLETE** |
 | **M2** | Real data pipeline (Azure VM traces + NESO carbon intensity) | **COMPLETE** |
 | **Upgrades** | Exact accounting, forecasts + optimal bound, node sleep, multi-region, advisor mode, kind carbon gate, ForecastMin, wake-aware | **COMPLETE** |
-| **UI** | FastAPI backend (`/api/run`) driving the real engine + Next.js dashboard (Live Simulator done; landing page + globe and demo modes planned) | **IN PROGRESS** |
+| **UI** | FastAPI backend (`/api/run`) driving the real engine + Next.js dashboard (Live Simulator at `/simulator`, landing page with interactive `cobe` globe at `/`; `/api/regions` and `/api/findings` serve real data; simulator deep links from demos planned) | **IN PROGRESS** |
 | **Next** | Real Azure-trace run, reproducible sweep with confidence intervals, short write-up, packaging | Planned |
 
 Details and results history: section 18.
@@ -391,7 +391,7 @@ Real 2026-11-01..14 means (gCO2e/kWh): GB 191.6 (range 84-279), DK1 101.5 (28-19
 Commands: `uv run python scripts/fetch_grid_carbon.py --zone FR --start 2026-11-01 --end 2026-11-14 --output data/processed/fr_carbon.parquet` (zones GB, FR, DK1, DK2).
 
 ### Testing & Quality
-* 206 tests passing (Unit + Integration + E2E + Regression).
+* 245 tests passing (Unit + Integration + E2E + Regression).
 * Test coverage: 87% overall (`uv run pytest --cov=carbon_aware_scheduling`).
 * `ruff`: clean repo-wide (`ruff check .` and `ruff format --check .`).
 * No mock data fabricated for telemetry; strict separation maintained.

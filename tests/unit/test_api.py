@@ -29,3 +29,20 @@ def test_node_sleep_cuts_carbon() -> None:
 
 def test_bad_input_rejected() -> None:
     assert client.post("/api/run", json={"preset": "nope"}).status_code == 422
+
+
+def test_regions_endpoint_reports_real_series() -> None:
+    from pathlib import Path
+
+    from carbon_aware_scheduling.api.landing import DATA_DIR
+    from carbon_aware_scheduling.evaluation.spatial import ZONE_FILES
+
+    if not all((Path(DATA_DIR) / f).exists() for f in ZONE_FILES.values()):
+        return
+    body = TestClient(app).get("/api/regions").json()
+    zones = {r["zone"]: r for r in body["regions"]}
+    assert set(zones) == {"GB", "FR", "DK1"}
+    for r in zones.values():
+        assert r["min"] <= r["mean"] <= r["max"]
+        assert len(r["series_6h"]) > 10
+    assert zones["FR"]["mean"] < zones["GB"]["mean"]

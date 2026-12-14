@@ -237,7 +237,7 @@ Jobs opt in with the label `carbon-gate/managed=true`, start with `spec.suspend:
 
 ## Web UI
 
-`dashboard/` (Next.js) is a UI over a FastAPI backend in `src/carbon_aware_scheduling/api/`. The **Live Simulator** tab posts to `/api/run`, which runs the real SimPy engine (FCFS vs Threshold or ForecastMin, optional node sleep and wake-aware placement) on a synthetic 24 h workload or on 2 weeks of real NESO GB data. The **Real Telemetry** tab shows the last `carbon-sim` run from `results/default/`. Every number comes from the Python engine.
+`dashboard/` (Next.js) is a UI over a FastAPI backend in `src/carbon_aware_scheduling/api/`. The landing page (`/`) has a draggable 3D globe (`cobe`) with the real GB, FR and DK1 carbon-intensity series (`/api/regions`), headline findings computed by the engine (`/api/findings`, first call takes a few seconds), guided demos and audience sections. The **Live Simulator** (`/simulator`) tab posts to `/api/run`, which runs the real SimPy engine (FCFS vs Threshold or ForecastMin, optional node sleep and wake-aware placement) on a synthetic 24 h workload or on 2 weeks of real NESO GB data. The **Real Telemetry** tab shows the last `carbon-sim` run from `results/default/`. Every number comes from the Python engine.
 
 ```powershell
 uv pip install -e ".[api]"
@@ -256,7 +256,7 @@ The API allows CORS only from `localhost:3000`, `127.0.0.1:3000` and `localhost:
 |   |-- mappings/             # Cloud region to grid zone table (tracked)
 |   |-- synthetic/            # Small deterministic demo data (tracked)
 |   |-- raw/, processed/      # External traces and caches (gitignored)
-|-- dashboard/                # Next.js UI (Live Simulator, Real Telemetry)
+|-- dashboard/                # Next.js UI (landing page, Live Simulator, Real Telemetry)
 |-- scripts/                  # Experiments, fetchers, advisor CLI
 |-- src/carbon_aware_scheduling/
 |   |-- advisor/              # Usage replay and CCF coefficients
@@ -308,6 +308,7 @@ Current state and history live in [AGENTS.md](AGENTS.md).
 - [x] `policy: forecast_min` option in the CLI and YAML config
 - [x] Wake-aware scheduling (optional, small effect)
 - [x] FastAPI backend and Live Simulator UI on the real engine
+- [x] Landing page with interactive globe, scroll animations and guided demos
 - [ ] Landing page with globe and guided demos
 - [ ] Reproducible sweep with confidence intervals
 - [ ] Write-up, CI workflow, Dockerfile, tagged release
