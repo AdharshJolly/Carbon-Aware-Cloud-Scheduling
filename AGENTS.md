@@ -211,6 +211,8 @@ uv run python scripts/forecast_sweep.py --config configs/neso_2week.yaml
 uv run python scripts/consolidation_compare.py --config configs/neso_2week.yaml
 uv run python scripts/slack_sweep.py --config configs/neso_2week.yaml
 uv run python scripts/spatial_compare.py --config configs/neso_2week.yaml
+kubectl --context kind-carbon-gate apply -f configs/k8s/demo-jobs.yaml   # needs a kind cluster named carbon-gate
+uv run python scripts/k8s_gate.py --carbon-file data/processed/neso_carbon.parquet --context kind-carbon-gate --speedup 3600 --interval 1 --start 2026-11-01T15:00:00 --hours 24
 uv run python scripts/make_sample_usage.py --output data/synthetic/sample_usage.csv
 uv run python scripts/advise.py --usage data/synthetic/sample_usage.csv --provider aws --zone GB --carbon-file data/processed/neso_carbon.parquet
 uv run python scripts/fetch_grid_carbon.py --zone FR --start 2026-11-01 --end 2026-11-14 --output data/processed/fr_carbon.parquet

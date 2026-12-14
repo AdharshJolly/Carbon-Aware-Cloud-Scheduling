@@ -1,0 +1,49 @@
+# Demo Jobs for the carbon gate. All start suspended; the gate releases them.
+# flex-seconds = slack after arrival + duration. duration-seconds is the expected runtime.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: flexible-batch
+  labels: {carbon-gate/managed: "true"}
+  annotations:
+    carbon-gate/flex-seconds: "43200"     # 12 h of slack: should wait for a clean slot
+    carbon-gate/duration-seconds: "1800"
+spec:
+  suspend: true
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - {name: work, image: alpine:latest, imagePullPolicy: IfNotPresent, command: ["sh", "-c", "echo flexible done"]}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tight-deadline
+  labels: {carbon-gate/managed: "true"}
+  annotations:
+    carbon-gate/flex-seconds: "2400"      # 40 min of slack: forced out almost at once
+    carbon-gate/duration-seconds: "1800"
+spec:
+  suspend: true
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - {name: work, image: alpine:latest, imagePullPolicy: IfNotPresent, command: ["sh", "-c", "echo tight done"]}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: no-flex
+  labels: {carbon-gate/managed: "true"}
+  annotations:
+    carbon-gate/flex-seconds: "0"         # delay-intolerant: released immediately
+    carbon-gate/duration-seconds: "600"
+spec:
+  suspend: true
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - {name: work, image: alpine:latest, imagePullPolicy: IfNotPresent, command: ["sh", "-c", "echo noflex done"]}

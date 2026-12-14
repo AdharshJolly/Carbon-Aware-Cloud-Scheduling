@@ -207,6 +207,18 @@ uv run python scripts/advise.py --usage data/synthetic/sample_usage.csv --provid
 
 Required CSV columns: `job_id`, `start_utc`, `vcpus`, and `duration_hours` or `end_utc`. Optional: `memory_gb`, `flex_hours`. A usage export has no deadlines, so `flex_hours` is your input and the savings are estimates for that assumption. Power uses [Cloud Carbon Footprint](https://www.cloudcarbonfootprint.org/docs/methodology/) per-vCPU coefficients (AWS, GCP, Azure). PUE defaults to 1.0 and is set with `--pue`. The bundled sample file is synthetic.
 
+### Kubernetes carbon gate (local `kind` prototype)
+
+A controller holds suspended Jobs while the grid is dirty and releases them when it is clean, using the same Threshold and ForecastMin rules as the simulator.
+
+```bash
+kind create cluster --name carbon-gate
+kubectl --context kind-carbon-gate apply -f configs/k8s/demo-jobs.yaml
+uv run python scripts/k8s_gate.py --carbon-file data/processed/neso_carbon.parquet --context kind-carbon-gate --speedup 3600 --interval 1 --start 2026-11-01T15:00:00 --hours 24
+```
+
+Jobs opt in with the label `carbon-gate/managed=true`, start with `spec.suspend: true`, and carry `carbon-gate/flex-seconds` and `carbon-gate/duration-seconds` annotations. The gate replays a cached trace, so it needs no live signal. See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for limits.
+
 ### Optional dashboards
 
 `dashboard.py` (Streamlit) and `dashboard/` (Next.js, with the FastAPI backend in `src/carbon_aware_scheduling/api/`) are interactive demos. They need packages outside the core install. The Python engine is the source of truth: the dashboard's spatial routing is a separate JavaScript re-implementation.
@@ -270,7 +282,7 @@ Current state and history live in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.m
 - [ ] `policy: forecast_min` option in the CLI and YAML config
 - [ ] Wake-aware scheduling
 - [ ] Run the Azure trace pipeline on the real dataset
-- [ ] Local Kubernetes carbon-gate prototype
+- [x] Local Kubernetes carbon-gate prototype (kind, trace replay)
 
 ## Contributing
 

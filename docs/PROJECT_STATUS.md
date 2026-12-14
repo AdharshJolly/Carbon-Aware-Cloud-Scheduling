@@ -132,3 +132,25 @@ savings; ceiling 12.5%. Idle energy (4,525 g) exceeds dynamic (2,330 g) and no p
 Limits: a usage export has no deadlines, so `flex_hours` is user-supplied; the replay is
 single-region; it ingests a generic CSV, not provider-specific billing formats (AWS CUR, GCP
 billing export, Azure cost export) yet.
+
+## Kubernetes Carbon Gate (local prototype)
+
+`src/carbon_aware_scheduling/k8s/`: `gate.py` is pure decision logic that reuses
+`ThresholdScheduler` / `ForecastMinScheduler._find_lower_ci_slot`, so cluster and simulator
+use the same rules. `controller.py` drives Jobs through `kubectl` (no Python k8s client).
+`scripts/k8s_gate.py` runs the loop; `configs/k8s/demo-jobs.yaml` holds three demo Jobs.
+
+Verified on a local `kind` v0.33.0 cluster (`carbon-gate`), replaying real GB data from
+2026-11-01 15:00 UTC at 3600x (oracle forecast, threshold = window median 146 gCO2e/kWh):
+
+- `no-flex`: released at once (delay-intolerant).
+- `tight-deadline` (40 min slack): released at once, no better slot inside its slack.
+- `flexible-batch` (12 h slack): held while CI was 191 to 147, released at 22:49 UTC at CI 135.
+- All three Jobs ran to completion.
+
+Limits: replay of a cached trace only (no live signal or real forecast); it gates Job start
+only (no cluster-wide placement, no node sleep); Jobs without a duration annotation are held
+indefinitely; one-pod-per-Job demo workloads; carbon is not measured in-cluster. Behind a
+TLS-intercepting network, image pulls inside `kind` fail (x509); the demo used a locally
+saved `alpine:latest` loaded with `kind load image-archive`. Tests: `tests/unit/test_k8s_gate.py`
+(fake client, no cluster).
