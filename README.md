@@ -165,6 +165,7 @@ uv run pytest
 ```bash
 uv run carbon-sim --config configs/default.yaml        # synthetic workload
 uv run carbon-sim --config configs/neso_live_demo.yaml # live NESO data
+uv run carbon-sim --config configs/forecast_min_demo.yaml # ForecastMin vs FCFS
 ```
 
 Each run writes:
@@ -176,6 +177,8 @@ Each run writes:
 | `scheduler_log.csv` | Every scheduling decision, including deferral and force-run reasons |
 | `carbon_timeseries.csv` | Sampled power, energy, and emissions |
 | `plots/` | Carbon timelines and policy comparison charts |
+
+The CLI compares FCFS against one carbon-aware policy, chosen by `scheduler.policy` in the YAML: `threshold` (default) or `forecast_min`. ForecastMin reuses the `scheduler.threshold` block for `max_deferral_hours` and `urgency_slack_threshold_seconds`. The legacy value `fcfs` still selects `threshold`; unknown names raise an error.
 
 ### Fetch carbon data
 
@@ -279,7 +282,7 @@ Current state and history live in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.m
 - [x] Exact accounting, forecasts, optimal bound, node sleep
 - [x] Multi-region engine and lowest-carbon-region scheduler
 - [x] Advisor mode
-- [ ] `policy: forecast_min` option in the CLI and YAML config
+- [x] `policy: forecast_min` option in the CLI and YAML config
 - [ ] Wake-aware scheduling
 - [ ] Run the Azure trace pipeline on the real dataset
 - [x] Local Kubernetes carbon-gate prototype (kind, trace replay)

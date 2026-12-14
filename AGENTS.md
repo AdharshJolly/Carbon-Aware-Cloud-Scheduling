@@ -196,6 +196,9 @@ uv run python -m carbon_aware_scheduling.cli --config configs/default.yaml
 # Run simulation via console script entry point
 uv run carbon-sim --config configs/default.yaml
 
+# Same comparison with the ForecastMin policy (set scheduler.policy: forecast_min)
+uv run carbon-sim --config configs/forecast_min_demo.yaml
+
 # Run comparative evaluation (FCFS vs Threshold) (Planned for Milestone 1E)
 # uv run python -m carbon_aware_scheduling.cli --compare configs/demo_fcfs.yaml configs/demo_threshold.yaml --out-dir results/demo
 ```

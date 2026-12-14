@@ -29,7 +29,7 @@ carbon:
   diurnal_max_ci: 320.0  # gCO2e/kWh
 
 scheduler:
-  policy: "fcfs"  # options: fcfs, threshold
+  policy: "threshold"  # carbon-aware policy compared against FCFS: threshold, forecast_min
   threshold:
     carbon_intensity_limit: 200.0  # gCO2e/kWh
     max_deferral_hours: 6.0

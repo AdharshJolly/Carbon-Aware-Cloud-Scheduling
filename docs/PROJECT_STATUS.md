@@ -154,3 +154,14 @@ indefinitely; one-pod-per-Job demo workloads; carbon is not measured in-cluster.
 TLS-intercepting network, image pulls inside `kind` fail (x509); the demo used a locally
 saved `alpine:latest` loaded with `kind load image-archive`. Tests: `tests/unit/test_k8s_gate.py`
 (fake client, no cluster).
+
+## `scheduler.policy: forecast_min` (CLI/config)
+
+`carbon-sim` compares FCFS with one carbon-aware policy chosen by `scheduler.policy`:
+`threshold` (default) or `forecast_min`. `fcfs` (the legacy value in older configs) and a
+missing key map to `threshold`, so existing configs behave as before; unknown values raise
+`ValueError`. ForecastMin reads `max_deferral_hours` and `urgency_slack_threshold_seconds`
+from the `scheduler.threshold` block. `configs/default.yaml` now says `policy: "threshold"`.
+Demo: `uv run carbon-sim --config configs/forecast_min_demo.yaml` (synthetic 24 h workload,
+perfect forecast): 1.5% carbon savings vs FCFS, 0% SLA violations. Tests:
+`tests/unit/test_cli_policy.py`.

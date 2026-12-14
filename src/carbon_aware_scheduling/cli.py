@@ -157,13 +157,39 @@ def build_workload_and_carbon(cfg: dict):
     return tasks, carbon_trace
 
 
+CARBON_AWARE_POLICIES = ("threshold", "forecast_min")
+
+
+def resolve_policy(cfg: dict) -> str:
+    """Return the carbon-aware policy named by `scheduler.policy`.
+
+    The CLI always compares FCFS against one carbon-aware policy. `fcfs` (the legacy default
+    value) and a missing key both select `threshold`. Unknown names raise ValueError.
+    """
+    policy = str(cfg.get("scheduler", {}).get("policy", "threshold")).strip().lower()
+    if policy in ("fcfs", ""):
+        return "threshold"
+    if policy not in CARBON_AWARE_POLICIES:
+        raise ValueError(
+            f"Unknown scheduler.policy {policy!r}; expected one of "
+            f"{('fcfs',) + CARBON_AWARE_POLICIES}"
+        )
+    return policy
+
+
 def build_schedulers(cfg: dict):
-    """Instantiate FCFS and Threshold schedulers from configuration."""
+    """Instantiate the FCFS baseline and the configured carbon-aware scheduler.
+
+    `scheduler.policy` selects the carbon-aware side: `threshold` (default) or `forecast_min`.
+    """
     from carbon_aware_scheduling.scheduler.fcfs import FCFSScheduler
     from carbon_aware_scheduling.scheduler.threshold import ThresholdScheduler
 
-    threshold_cfg = cfg["scheduler"]["threshold"]
     fcfs = FCFSScheduler()
+    if resolve_policy(cfg) == "forecast_min":
+        return fcfs, build_forecast_min(cfg)
+
+    threshold_cfg = cfg["scheduler"]["threshold"]
     threshold = ThresholdScheduler(
         carbon_threshold=float(threshold_cfg["carbon_intensity_limit"]),
         max_deferral_seconds=float(threshold_cfg["max_deferral_hours"]) * 3600.0,
