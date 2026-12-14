@@ -54,7 +54,7 @@ export default function Home() {
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="mb-6">
                 <h1 className="text-3xl font-bold text-slate-800">Strategy Simulator</h1>
-                <p className="text-slate-500 mt-1">Interactive sandbox for modeling geographic routing and SLA constraints.</p>
+                <p className="text-slate-500 mt-1">Every run executes the Python simulation engine through the API.</p>
               </div>
               <InteractiveSimulator />
             </div>
