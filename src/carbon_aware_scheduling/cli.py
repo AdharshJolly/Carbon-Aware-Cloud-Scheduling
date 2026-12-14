@@ -99,6 +99,8 @@ def build_workload_and_carbon(cfg: dict):
             seed=seed,
             arrival_rate_lambda=float(workload_cfg.get("arrival_rate_lambda", 1.5)),
             delay_tolerant_fraction=float(workload_cfg.get("delay_tolerant_fraction", 0.6)),
+            deadline_slack_min_seconds=float(workload_cfg.get("slack_min_hours", 0.5)) * 3600.0,
+            deadline_slack_max_seconds=float(workload_cfg.get("slack_max_hours", 6.0)) * 3600.0,
             region=region,
         )
 
@@ -155,21 +157,62 @@ def build_workload_and_carbon(cfg: dict):
     return tasks, carbon_trace
 
 
+CARBON_AWARE_POLICIES = ("threshold", "forecast_min")
+
+
+def resolve_policy(cfg: dict) -> str:
+    """Return the carbon-aware policy named by `scheduler.policy`.
+
+    The CLI always compares FCFS against one carbon-aware policy. `fcfs` (the legacy default
+    value) and a missing key both select `threshold`. Unknown names raise ValueError.
+    """
+    policy = str(cfg.get("scheduler", {}).get("policy", "threshold")).strip().lower()
+    if policy in ("fcfs", ""):
+        return "threshold"
+    if policy not in CARBON_AWARE_POLICIES:
+        raise ValueError(
+            f"Unknown scheduler.policy {policy!r}; expected one of "
+            f"{('fcfs',) + CARBON_AWARE_POLICIES}"
+        )
+    return policy
+
+
 def build_schedulers(cfg: dict):
-    """Instantiate FCFS and Threshold schedulers from configuration."""
+    """Instantiate the FCFS baseline and the configured carbon-aware scheduler.
+
+    `scheduler.policy` selects the carbon-aware side: `threshold` (default) or `forecast_min`.
+    """
     from carbon_aware_scheduling.scheduler.fcfs import FCFSScheduler
     from carbon_aware_scheduling.scheduler.threshold import ThresholdScheduler
 
-    threshold_cfg = cfg["scheduler"]["threshold"]
     fcfs = FCFSScheduler()
+    if resolve_policy(cfg) == "forecast_min":
+        return fcfs, build_forecast_min(cfg)
+
+    threshold_cfg = cfg["scheduler"]["threshold"]
     threshold = ThresholdScheduler(
         carbon_threshold=float(threshold_cfg["carbon_intensity_limit"]),
         max_deferral_seconds=float(threshold_cfg["max_deferral_hours"]) * 3600.0,
         urgency_slack_threshold_seconds=float(
             threshold_cfg.get("urgency_slack_threshold_seconds", 1800.0)
         ),
+        wake_aware=bool(threshold_cfg.get("wake_aware", False)),
     )
     return fcfs, threshold
+
+
+def build_forecast_min(cfg: dict):
+    """Instantiate ForecastMinScheduler; reuses the threshold block's deferral/urgency settings."""
+    from carbon_aware_scheduling.scheduler.forecast_min import ForecastMinScheduler
+
+    threshold_cfg = cfg["scheduler"]["threshold"]
+    return ForecastMinScheduler(
+        urgency_slack_threshold_seconds=float(
+            threshold_cfg.get("urgency_slack_threshold_seconds", 1800.0)
+        ),
+        max_deferral_seconds=float(threshold_cfg["max_deferral_hours"]) * 3600.0,
+        wake_aware=bool(threshold_cfg.get("wake_aware", False)),
+    )
 
 
 def run_simulation(cluster, carbon_trace, scheduler, tasks, cfg: dict):
@@ -181,6 +224,21 @@ def run_simulation(cluster, carbon_trace, scheduler, tasks, cfg: dict):
     sim_duration_s = float(sim_cfg["duration_hours"]) * 3600.0
     seed = int(sim_cfg["random_seed"])
 
+    forecaster = None
+    fc_cfg = cfg.get("scheduler", {}).get("forecast")
+    if fc_cfg:
+        from carbon_aware_scheduling.models.forecast import make_forecaster
+
+        params = {k: float(v) for k, v in fc_cfg.items() if k != "type"}
+        forecaster = make_forecaster(fc_cfg["type"], seed=seed, **params)
+
+    power_management = None
+    pm_cfg = energy_cfg.get("power_management")
+    if pm_cfg:
+        from carbon_aware_scheduling.simulation.engine import PowerManagement
+
+        power_management = PowerManagement(**{k: float(v) for k, v in pm_cfg.items()})
+
     engine = SimulationEngine(
         cluster=cluster,
         carbon_trace=carbon_trace,
@@ -190,6 +248,8 @@ def run_simulation(cluster, carbon_trace, scheduler, tasks, cfg: dict):
         power_model=energy_cfg.get("power_model", "linear"),
         monitor_interval_seconds=float(sim_cfg.get("time_step_seconds", 300)),
         random_seed=seed,
+        forecaster=forecaster,
+        power_management=power_management,
     )
     return engine.run()
 

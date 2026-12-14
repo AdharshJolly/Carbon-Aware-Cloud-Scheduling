@@ -17,33 +17,33 @@ $$\text{Workload} \longrightarrow \text{Scheduler} \longrightarrow \text{SimPy S
 ## Feature Inventory
 | # | Feature | Description | Milestone | Source |
 |---|---------|-------------|-----------|--------|
-| 1 | Repository & Tooling Skeleton | Hatchling build backend, pyproject.toml, uv package manager, ruff, pytest | Milestone 0 | env_report |
-| 2 | AGENTS.md Rulebook | 17-section persistent project rulebook with exact CLI commands and coding standards | Milestone 0 | env_report, SSOT §13 |
-| 3 | Project Status Tracking | docs/PROJECT_STATUS.md maintaining live phase, blockers, next steps | Milestone 0 | ORIGINAL_REQUEST §14 |
-| 4 | Task & Workload Domain Model | Task dataclass (immutable inputs + mutable state, slack & deadline calculations) | Milestone 1A | spec_report §6.1, arch_report §3.1 |
-| 5 | Node & Cluster Resource Model | Multi-dimensional resource packing (vCPU, Memory GB), candidate selection, power specs | Milestone 1A | spec_report §6.1, arch_report §3.1 |
-| 6 | Carbon Trace & Forecast Model | Zero-order hold lookup, horizon forecasts, next-change event timestamps | Milestone 1A | spec_report §5.2, arch_report §3.1 |
-| 7 | Server Power Model | Utilization-to-power curve: $P(u) = P_{idle} + (P_{max} - P_{idle}) \cdot u$ | Milestone 1B | spec_report §6.1, arch_report §3.4 |
-| 8 | Energy Integrator | Interval energy calculation (kWh) and task-level dynamic energy attribution | Milestone 1B | spec_report §6.1, arch_report §3.4 |
-| 9 | Carbon Emission Model | Step-wise carbon calculation $\text{CO}_2\text{e} = E \times \text{CI}(t)$, total emissions, savings % | Milestone 1B | spec_report §6.2, arch_report §3.5 |
-| 10 | BaseScheduler Interface | Abstract contract, event hooks, placement generation, decision records | Milestone 1C | spec_report §7, arch_report §3.3 |
-| 11 | FCFS Baseline Scheduler | Carbon-agnostic First-Come, First-Served greedy placement | Milestone 1C | spec_report §7.1, arch_report §3.3 |
-| 12 | Threshold Carbon-Aware Scheduler | Carbon intensity thresholding with deadline urgency override (FORCE_RUN) | Milestone 1C | spec_report §7.2, arch_report §3.3 |
-| 13 | SimPy Discrete-Event Core | SimPy environment, workload release, event-driven dispatch loop, process management | Milestone 1D | spec_report §3, arch_report §3.2 |
-| 14 | Telemetry & Power Monitor | Periodic cluster utilization, power, and emissions time-series recording | Milestone 1D | spec_report §3, arch_report §3.2 |
-| 15 | Multi-Objective Evaluator | SimulationMetrics computation (Carbon, SLA violation %, makespan, wait times, costs) | Milestone 1E | spec_report §9, arch_report §3.6 |
-| 16 | Synthetic Demo Dataset Generator | Deterministic (seed 42) 4-node cluster, 30 mixed tasks, 24h diurnal carbon curve | Milestone 1E | spec_report §1.2, arch_report §3.7 |
-| 17 | Programmatic Visualizations | Headless Matplotlib generation of Gantt-carbon timeline, decision scatter, comparison bars | Milestone 1E | spec_report §10, arch_report §3.8 |
-| 18 | CLI Demo & Configuration Engine | `carbon-sim` / `python -m carbon_aware_scheduling.cli` with `--compare` support | Milestone 1E | spec_report §10, env_report §5 |
-| 19 | Comprehensive Test Suite | Unit, integration, regression, and edge case test suites (Tiers 1-4) | Milestone 1F | ORIGINAL_REQUEST §7, §15 |
-| 20 | Azure VM Trace Parser | Ingestion and normalization of Azure Public Dataset VM Traces v2 (Parquet) | Milestone 2 | spec_report §5.1 |
-| 21 | NESO Carbon API Client | Live & cached client for Great Britain half-hourly carbon intensity & 96h forecasts | Milestone 2 | spec_report §5.2 |
-| 22 | Data Alignment Pipeline | Timestamp alignment of Azure VM traces with NESO carbon intervals | Milestone 2 | spec_report §5.3 |
-| 23 | Forecast Uncertainty Engine | 3-mode evaluation (Mode A Perfect, Mode B Real NESO, Mode C Injected Error) | Milestone 3 | spec_report §8.1 |
-| 24 | Workload Flexibility Sweeper | 8-level slack sweep (0 to 24h) evaluating diminishing returns | Milestone 3 | spec_report §8.2 |
-| 25 | Automated Experiment Matrix Runner | Batch runner executing 144 configurations deterministically | Milestone 3 | spec_report §8.3 |
-| 26 | Adaptive (FTL) Scheduler | Online switching multi-heuristic meta-policy | Milestone 3 | spec_report §7.3 |
-| 27 | Capstone Stretch Goal | Selected prototype (Kubernetes kind plugin or Streamlit HITL dashboard) | Milestone 4 | spec_report §4, §11 |
+| 1 | Repository & Tooling Skeleton | Hatchling build backend, pyproject.toml, uv package manager, ruff, pytest | Milestone 0 | — |
+| 2 | AGENTS.md Rulebook | 17-section persistent project rulebook with exact CLI commands and coding standards | Milestone 0 | — |
+| 3 | Project Status Tracking | docs/PROJECT_STATUS.md maintaining live phase, blockers, next steps | Milestone 0 |  |
+| 4 | Task & Workload Domain Model | Task dataclass (immutable inputs + mutable state, slack & deadline calculations) | Milestone 1A | — |
+| 5 | Node & Cluster Resource Model | Multi-dimensional resource packing (vCPU, Memory GB), candidate selection, power specs | Milestone 1A | — |
+| 6 | Carbon Trace & Forecast Model | Zero-order hold lookup, horizon forecasts, next-change event timestamps | Milestone 1A | — |
+| 7 | Server Power Model | Utilization-to-power curve: $P(u) = P_{idle} + (P_{max} - P_{idle}) \cdot u$ | Milestone 1B | — |
+| 8 | Energy Integrator | Interval energy calculation (kWh) and task-level dynamic energy attribution | Milestone 1B | — |
+| 9 | Carbon Emission Model | Step-wise carbon calculation $\text{CO}_2\text{e} = E \times \text{CI}(t)$, total emissions, savings % | Milestone 1B | — |
+| 10 | BaseScheduler Interface | Abstract contract, event hooks, placement generation, decision records | Milestone 1C | — |
+| 11 | FCFS Baseline Scheduler | Carbon-agnostic First-Come, First-Served greedy placement | Milestone 1C | — |
+| 12 | Threshold Carbon-Aware Scheduler | Carbon intensity thresholding with deadline urgency override (FORCE_RUN) | Milestone 1C | — |
+| 13 | SimPy Discrete-Event Core | SimPy environment, workload release, event-driven dispatch loop, process management | Milestone 1D | — |
+| 14 | Telemetry & Power Monitor | Periodic cluster utilization, power, and emissions time-series recording | Milestone 1D | — |
+| 15 | Multi-Objective Evaluator | SimulationMetrics computation (Carbon, SLA violation %, makespan, wait times, costs) | Milestone 1E | — |
+| 16 | Synthetic Demo Dataset Generator | Deterministic (seed 42) 4-node cluster, 30 mixed tasks, 24h diurnal carbon curve | Milestone 1E | — |
+| 17 | Programmatic Visualizations | Headless Matplotlib generation of Gantt-carbon timeline, decision scatter, comparison bars | Milestone 1E | — |
+| 18 | CLI Demo & Configuration Engine | `carbon-sim` / `python -m carbon_aware_scheduling.cli` with `--compare` support | Milestone 1E | — |
+| 19 | Comprehensive Test Suite | Unit, integration, regression, and edge case test suites (Tiers 1-4) | Milestone 1F | , §15 |
+| 20 | Azure VM Trace Parser | Ingestion and normalization of Azure Public Dataset VM Traces v2 (Parquet) | Milestone 2 | — |
+| 21 | NESO Carbon API Client | Live & cached client for Great Britain half-hourly carbon intensity & 96h forecasts | Milestone 2 | — |
+| 22 | Data Alignment Pipeline | Timestamp alignment of Azure VM traces with NESO carbon intervals | Milestone 2 | — |
+| 23 | Forecast Uncertainty Engine | 3-mode evaluation (Mode A Perfect, Mode B Real NESO, Mode C Injected Error) | Milestone 3 | — |
+| 24 | Workload Flexibility Sweeper | 8-level slack sweep (0 to 24h) evaluating diminishing returns | Milestone 3 | — |
+| 25 | Automated Experiment Matrix Runner | Batch runner executing 144 configurations deterministically | Milestone 3 | — |
+| 26 | Adaptive (FTL) Scheduler | Online switching multi-heuristic meta-policy | Milestone 3 | — |
+| 27 | Stretch Goal | Selected prototype (Kubernetes kind plugin or Streamlit HITL dashboard) | Milestone 4 | — |
 
 ---
 
@@ -59,7 +59,7 @@ $$\text{Workload} \longrightarrow \text{Scheduler} \longrightarrow \text{SimPy S
 | M1F | Vertical Slice E2E Verification | End-to-end integration, passing 100% of unit/integration/regression tests, running demo | M1E | PLANNED |
 | M2 | Real Data Pipeline | Azure VM trace parser, NESO API client, data alignment pipeline | M1F | FUTURE |
 | M3 | Research Experiments Matrix | 144-run matrix (Forecast Modes A/B/C, Slack sweep, Adaptive scheduler) | M2 | FUTURE |
-| M4 | Capstone Evaluation & Stretch Goal | Final report, trade-off analysis, single selected stretch goal | M3 | FUTURE |
+| M4 | Final Evaluation & Stretch Goal | Final report, trade-off analysis, single selected stretch goal | M3 | FUTURE |
 
 ---
 

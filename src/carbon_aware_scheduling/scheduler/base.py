@@ -137,6 +137,12 @@ class BaseScheduler(ABC):
         self.trigger_cb: Callable[[], None] | None = None
         self.queue: list[Task] = []
         self.decision_records: list[SchedulingDecision] = []
+        # Per-region carbon traces (set by the engine for multi-region runs, else None).
+        self.region_traces: dict[str, CarbonTrace] | None = None
+        # Power-state info published by the engine (None / 0.0 when node sleep is disabled).
+        # `asleep_nodes` is a live view of the engine's set of sleeping node ids.
+        self.asleep_nodes: set[str] | None = None
+        self.wake_seconds: float = 0.0
 
     @property
     def decision_log(self) -> list[SchedulingDecision]:
@@ -218,8 +224,11 @@ class BaseScheduler(ABC):
         if not candidates:
             return None
 
-        candidates.sort(key=lambda n: n.id)
-        return candidates[0]
+        return self._choose_node(candidates)
+
+    def _choose_node(self, candidates: list["Node"]) -> "Node":
+        """Pick one of the feasible nodes. Default: first by node id (deterministic first-fit)."""
+        return min(candidates, key=lambda n: n.id)
 
     def record_decision(self, decision: SchedulingDecision) -> None:
         """Append a decision record to the internal audit log."""

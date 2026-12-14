@@ -8,6 +8,8 @@ from carbon_aware_scheduling.scheduler.base import (
     SchedulingDecisionRecord,
 )
 from carbon_aware_scheduling.scheduler.fcfs import FCFSScheduler
+from carbon_aware_scheduling.scheduler.forecast_min import ForecastMinScheduler
+from carbon_aware_scheduling.scheduler.spatial import LowestCarbonRegionScheduler
 from carbon_aware_scheduling.scheduler.threshold import ThresholdScheduler
 
 __all__ = [
@@ -15,6 +17,8 @@ __all__ = [
     "DecisionRecord",
     "DecisionType",
     "FCFSScheduler",
+    "ForecastMinScheduler",
+    "LowestCarbonRegionScheduler",
     "SchedulingDecision",
     "SchedulingDecisionRecord",
     "ThresholdScheduler",

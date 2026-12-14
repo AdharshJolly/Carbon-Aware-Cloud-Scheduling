@@ -3,7 +3,6 @@
 > **Authoritative Project Rulebook**  
 > **Project**: Carbon-Aware Cloud Resource Scheduling Platform  
 > **Workspace Root**: `D:/Ongoing Projects/Carbon-Aware-Cloud-Scheduling`  
-> **SSOT Reference**: `Carbon_Aware_Scheduling.docx`  
 > **Last Updated**: 2026-09-07 (Milestone 0 Bootstrap)  
 > 
 > *Every agent must treat this document as mandatory project instructions. Whenever commands, architecture, conventions, or workflows change, update AGENTS.md. Do not create fictional commands in AGENTS.md. Only document commands that actually work in the repository.*
@@ -12,7 +11,7 @@
 
 ## 1. Project Purpose & Mission
 
-The **Carbon-Aware Cloud Resource Scheduling Platform** is a research-grade simulation framework developed for university research (CSE532P). Its mission is to build a complete, working, demonstrable, and maintainable carbon-aware cloud resource scheduling platform using **SimPy**, prioritizing robust project delivery over premature research complexity, designed to eventually support rigorous academic research and publication.
+The **Carbon-Aware Cloud Resource Scheduling Platform** is a research-grade simulation framework built for reproducible research. Its mission is to build a complete, working, demonstrable, and maintainable carbon-aware cloud resource scheduling platform using **SimPy**, prioritizing robust project delivery over premature research complexity, designed to eventually support rigorous academic research and publication.
 
 The platform quantifies the trade-offs between grid carbon reduction, SLA violation rates, job scheduling delays, and operational compute/energy costs in cloud datacenters.
 
@@ -66,7 +65,7 @@ $$\text{Workload} \longrightarrow \text{Scheduler} \longrightarrow \text{SimPy S
 | **M1F** | Vertical Slice E2E Verification & Complete Demo | **COMPLETE** |
 | **M2** | Real Data Pipeline (Azure VM Traces + NESO Carbon Intensity) | **COMPLETE** |
 | **M3** | Research Experiments Matrix (Modes A/B/C, Slack Sweeps, Adaptive) | Future |
-| **M4** | Capstone Evaluation & Stretch Goal Prototype | Future |
+| **M4** | Final Evaluation & Stretch Goal Prototype | Future |
 
 ---
 
@@ -196,6 +195,9 @@ uv run python -m carbon_aware_scheduling.cli --config configs/default.yaml
 # Run simulation via console script entry point
 uv run carbon-sim --config configs/default.yaml
 
+# Same comparison with the ForecastMin policy (set scheduler.policy: forecast_min)
+uv run carbon-sim --config configs/forecast_min_demo.yaml
+
 # Run comparative evaluation (FCFS vs Threshold) (Planned for Milestone 1E)
 # uv run python -m carbon_aware_scheduling.cli --compare configs/demo_fcfs.yaml configs/demo_threshold.yaml --out-dir results/demo
 ```
@@ -205,6 +207,19 @@ uv run carbon-sim --config configs/default.yaml
 ## 9. Data Processing & Generation Commands
 
 ```powershell
+# Analysis scripts (all take --config; verified working)
+uv run python scripts/optimality_gap.py --config configs/default.yaml
+uv run python scripts/forecast_sweep.py --config configs/neso_2week.yaml
+uv run python scripts/consolidation_compare.py --config configs/neso_2week.yaml
+uv run python scripts/slack_sweep.py --config configs/neso_2week.yaml
+uv run python scripts/spatial_compare.py --config configs/neso_2week.yaml
+kubectl --context kind-carbon-gate apply -f configs/k8s/demo-jobs.yaml   # needs a kind cluster named carbon-gate
+uv run python scripts/k8s_gate.py --carbon-file data/processed/neso_carbon.parquet --context kind-carbon-gate --speedup 3600 --interval 1 --start 2026-11-01T15:00:00 --hours 24
+uv run python scripts/make_sample_usage.py --output data/synthetic/sample_usage.csv
+uv run python scripts/advise.py --usage data/synthetic/sample_usage.csv --provider aws --zone GB --carbon-file data/processed/neso_carbon.parquet
+uv run python scripts/fetch_grid_carbon.py --zone FR --start 2026-11-01 --end 2026-11-14 --output data/processed/fr_carbon.parquet
+uv run python scripts/fetch_neso_carbon.py --start 2026-11-01 --end 2026-11-14 --output data/processed/neso_carbon.parquet
+
 # Generate deterministic synthetic workload and carbon traces (Planned for Milestone 1E)
 # uv run python scripts/generate_synthetic_data.py --output data/synthetic/demo_workload.parquet --days 3
 
