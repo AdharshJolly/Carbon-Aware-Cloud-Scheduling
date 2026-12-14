@@ -196,6 +196,7 @@ def build_schedulers(cfg: dict):
         urgency_slack_threshold_seconds=float(
             threshold_cfg.get("urgency_slack_threshold_seconds", 1800.0)
         ),
+        wake_aware=bool(threshold_cfg.get("wake_aware", False)),
     )
     return fcfs, threshold
 
@@ -210,6 +211,7 @@ def build_forecast_min(cfg: dict):
             threshold_cfg.get("urgency_slack_threshold_seconds", 1800.0)
         ),
         max_deferral_seconds=float(threshold_cfg["max_deferral_hours"]) * 3600.0,
+        wake_aware=bool(threshold_cfg.get("wake_aware", False)),
     )
 
 

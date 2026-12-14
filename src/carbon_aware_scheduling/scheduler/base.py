@@ -139,6 +139,10 @@ class BaseScheduler(ABC):
         self.decision_records: list[SchedulingDecision] = []
         # Per-region carbon traces (set by the engine for multi-region runs, else None).
         self.region_traces: dict[str, CarbonTrace] | None = None
+        # Power-state info published by the engine (None / 0.0 when node sleep is disabled).
+        # `asleep_nodes` is a live view of the engine's set of sleeping node ids.
+        self.asleep_nodes: set[str] | None = None
+        self.wake_seconds: float = 0.0
 
     @property
     def decision_log(self) -> list[SchedulingDecision]:

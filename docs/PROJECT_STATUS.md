@@ -165,3 +165,16 @@ from the `scheduler.threshold` block. `configs/default.yaml` now says `policy: "
 Demo: `uv run carbon-sim --config configs/forecast_min_demo.yaml` (synthetic 24 h workload,
 perfect forecast): 1.5% carbon savings vs FCFS, 0% SLA violations. Tests:
 `tests/unit/test_cli_policy.py`.
+
+## Wake-aware Threshold / ForecastMin
+
+`scheduler.threshold.wake_aware: true` (default `false`) makes both carbon-aware policies aware
+of node sleep. The engine publishes `scheduler.asleep_nodes` (live set) and
+`scheduler.wake_seconds`; the policy then (1) prefers already-awake nodes when placing and
+(2) adds `wake_seconds` to the urgency margin and shrinks the deferral horizon by it, so a wake
+delay cannot by itself push a task past its deadline. FCFS is unchanged.
+Measured effect with the assumed sleep parameters (600 s timeout, 120 s wake, 10 W) is small:
+2-week real-data run, threshold 14579.1 -> 14580.9 g (wakes 73 -> 70); forecast_min
+14471.1 -> 14457.3 g (wakes 67 -> 66); 24 h demo up to 0.6% lower. SLA violations stayed 0%
+in every case, so the deadline protection is not exercised by these workloads.
+Tests: `tests/unit/test_wake_aware.py`.

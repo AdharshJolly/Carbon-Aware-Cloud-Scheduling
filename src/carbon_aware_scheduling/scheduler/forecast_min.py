@@ -36,6 +36,7 @@ class ForecastMinScheduler(ThresholdScheduler):
         min_improvement: float = 0.02,
         *,
         name: str = "forecast_min",
+        wake_aware: bool = False,
     ) -> None:
         # A negative limit routes every delay-tolerant task through the forecast search.
         super().__init__(
@@ -43,6 +44,7 @@ class ForecastMinScheduler(ThresholdScheduler):
             urgency_slack_threshold_seconds=urgency_slack_threshold_seconds,
             max_deferral_seconds=max_deferral_seconds,
             name=name,
+            wake_aware=wake_aware,
         )
         self.min_improvement = float(min_improvement)
 
@@ -51,7 +53,7 @@ class ForecastMinScheduler(ThresholdScheduler):
     ) -> tuple[bool, float, float]:
         if self.carbon_trace is None:
             return False, current_time, current_ci
-        horizon = task.remaining_slack(current_time) - self.urgency_slack_threshold_seconds
+        horizon = task.remaining_slack(current_time) - self.urgency_margin_seconds
         if self.max_deferral_seconds is not None:
             horizon = min(horizon, self.max_deferral_seconds)
         if horizon <= 1e-6:

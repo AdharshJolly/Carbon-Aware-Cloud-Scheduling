@@ -320,6 +320,9 @@ class SimulationEngine:
             view = ForecastView(self.carbon_trace, self.forecaster)
         self.scheduler.bind(self.cluster, view, self._trigger_dispatch)
         self.scheduler.region_traces = self.region_traces or None
+        pm = self.power_management
+        self.scheduler.asleep_nodes = self._asleep if pm is not None else None
+        self.scheduler.wake_seconds = pm.wake_seconds if pm is not None else 0.0
         self.scheduler.clear_decision_records()
         self.scheduler.queue = []
 

@@ -26,6 +26,7 @@ class ThresholdScheduler(BaseScheduler):
         carbon_threshold: float | None = None,
         safety_margin_seconds: float | None = None,
         forecast_horizon_seconds: float | None = None,
+        wake_aware: bool = False,
     ) -> None:
         super().__init__(name=name)
 
@@ -42,6 +43,28 @@ class ThresholdScheduler(BaseScheduler):
             float(max_deferral_seconds) if max_deferral_seconds is not None else None
         )
         self._target_wakeups: dict[str, float] = {}
+        # Wake-aware: prefer awake nodes and reserve the wake delay inside the urgency margin.
+        self.wake_aware: bool = bool(wake_aware)
+
+    @property
+    def urgency_margin_seconds(self) -> float:
+        """Slack at/below which a task is force-run (urgency threshold plus wake delay).
+
+        When ``wake_aware`` is set, a task that might land on a sleeping node needs an extra
+        ``wake_seconds`` of slack, otherwise the wake delay alone can cause an SLA violation.
+        """
+        margin = self.urgency_slack_threshold_seconds
+        if self.wake_aware:
+            margin += self.wake_seconds
+        return margin
+
+    def _choose_node(self, candidates: list["Node"]) -> "Node":
+        """First-fit by id; when wake-aware, prefer nodes that are already awake."""
+        if self.wake_aware and self.asleep_nodes:
+            awake = [n for n in candidates if n.id not in self.asleep_nodes]
+            if awake:
+                candidates = awake
+        return super()._choose_node(candidates)
 
     @property
     def carbon_threshold(self) -> float:
@@ -70,7 +93,7 @@ class ThresholdScheduler(BaseScheduler):
             return False, current_time, current_ci
 
         rem_slack = task.remaining_slack(current_time)
-        horizon = rem_slack
+        horizon = rem_slack - (self.wake_seconds if self.wake_aware else 0.0)
         if self.max_deferral_seconds is not None:
             horizon = min(horizon, self.max_deferral_seconds)
 
@@ -115,9 +138,7 @@ class ThresholdScheduler(BaseScheduler):
 
         # Sort queue deterministically
         def _sort_key(t: "Task") -> tuple[int, int, float, float, str]:
-            is_urgent = t.remaining_slack(current_time) <= (
-                self.urgency_slack_threshold_seconds + 1e-6
-            )
+            is_urgent = t.remaining_slack(current_time) <= (self.urgency_margin_seconds + 1e-6)
             tier = 0 if is_urgent else (1 if not t.delay_tolerance else 2)
             return (
                 tier,
@@ -137,7 +158,7 @@ class ThresholdScheduler(BaseScheduler):
 
         for task in self.queue:
             rem_slack = task.remaining_slack(current_time)
-            is_urgent = rem_slack <= (self.urgency_slack_threshold_seconds + 1e-6)
+            is_urgent = rem_slack <= (self.urgency_margin_seconds + 1e-6)
 
             # Pathway 1: Urgency Override (FORCE_RUN)
             if is_urgent:
@@ -404,7 +425,7 @@ class ThresholdScheduler(BaseScheduler):
         # 2. Urgency deadlines for all queued delay-tolerant tasks
         for task in self.queue:
             if task.delay_tolerance:
-                t_force = task.deadline - task.duration - self.urgency_slack_threshold_seconds
+                t_force = task.deadline - task.duration - self.urgency_margin_seconds
                 if t_force > (current_time + 1e-6):
                     wakeups.append(t_force)
 

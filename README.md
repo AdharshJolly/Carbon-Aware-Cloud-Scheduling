@@ -178,7 +178,7 @@ Each run writes:
 | `carbon_timeseries.csv` | Sampled power, energy, and emissions |
 | `plots/` | Carbon timelines and policy comparison charts |
 
-The CLI compares FCFS against one carbon-aware policy, chosen by `scheduler.policy` in the YAML: `threshold` (default) or `forecast_min`. ForecastMin reuses the `scheduler.threshold` block for `max_deferral_hours` and `urgency_slack_threshold_seconds`. The legacy value `fcfs` still selects `threshold`; unknown names raise an error.
+The CLI compares FCFS against one carbon-aware policy, chosen by `scheduler.policy` in the YAML: `threshold` (default) or `forecast_min`. ForecastMin reuses the `scheduler.threshold` block for `max_deferral_hours` and `urgency_slack_threshold_seconds`. The legacy value `fcfs` still selects `threshold`; unknown names raise an error. With node sleep enabled, set `scheduler.threshold.wake_aware: true` to prefer already-awake nodes and reserve the wake delay inside the urgency margin (off by default).
 
 ### Fetch carbon data
 
