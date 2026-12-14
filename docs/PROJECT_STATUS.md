@@ -70,6 +70,13 @@ It roughly doubles Threshold's savings (oracle: 5.1% to 12.2% at 72 h, about 60%
 
 The fixed-limit Threshold policy captures only ~25% of the bound even with an oracle. Headroom exists for a smarter policy (e.g. forecast-minimum waiting). All values are dynamic carbon only; idle carbon is unaffected.
 
+## Multi-Region Carbon Data (2026-12-14)
+Key-less adapters (`data/grid_adapters.py`) for FR (ODRE eco2mix `taux_co2`, 15-min) and DK1/DK2 (Energi Data Service `CO2Emis`, 5-min), same schema as the NESO loader. Cloud region -> zone map: `data/mappings/cloud_region_to_zone.csv` (`data/region_map.py`); regions without a free adapter (IE, NL, SE) are marked `token` (Electricity Maps / ENTSO-E key needed) and are NOT fetched. Electricity Maps returned 401 without a token.
+
+Real 2026-11-01..14 means (gCO2e/kWh): GB 191.6 (range 84-279), DK1 101.5 (28-195), FR 51.9 (17-88). Methodologies differ per source, so cross-grid gaps are indicative, not like-for-like. Spatial gap (GB vs FR ~3.7x) is much larger than GB's within-day swing, which is the case for spatial shifting. The engine is still single-region; multi-region placement is the next piece.
+
+Commands: `uv run python scripts/fetch_grid_carbon.py --zone FR --start 2026-11-01 --end 2026-11-14 --output data/processed/fr_carbon.parquet` (zones GB, FR, DK1, DK2).
+
 ## Testing & Quality
 * 206 tests passing (Unit + Integration + E2E + Regression).
 * Test coverage: 87% overall (`uv run pytest --cov=carbon_aware_scheduling`).

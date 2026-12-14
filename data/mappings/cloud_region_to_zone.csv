@@ -1,0 +1,17 @@
+# Cloud region -> electricity grid zone.
+# ASSUMPTION: a region's workloads draw from its country's/zone's grid average intensity.
+# Real datacentres may use PPAs or on-site supply; this is grid-average accounting only.
+# adapter: free = built-in key-less adapter (data/grid_adapters.py); token = needs an API
+# key (Electricity Maps / ENTSO-E); none = not supported yet. Unlisted regions are unmapped.
+provider,region,zone,adapter,note
+azure,uksouth,GB,free,London
+azure,ukwest,GB,free,Cardiff
+aws,eu-west-2,GB,free,London
+gcp,europe-west2,GB,free,London
+azure,francecentral,FR,free,Paris
+aws,eu-west-3,FR,free,Paris
+gcp,europe-west9,FR,free,Paris
+azure,northeurope,IE,token,Ireland
+aws,eu-west-1,IE,token,Ireland
+azure,westeurope,NL,token,Netherlands
+aws,eu-north-1,SE,token,Stockholm
