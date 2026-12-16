@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "carbon-aware-cloud-scheduling"
-version = "0.1.0"
+version = "0.2.0"
 description = "Reproducible, trace-driven carbon-aware cloud resource scheduling platform using SimPy"
 readme = "README.md"
 requires-python = ">=3.11"

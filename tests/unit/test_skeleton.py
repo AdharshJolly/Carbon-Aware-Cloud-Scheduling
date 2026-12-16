@@ -17,7 +17,7 @@ def test_package_import_and_version():
     import carbon_aware_scheduling
 
     assert hasattr(carbon_aware_scheduling, "__version__")
-    assert carbon_aware_scheduling.__version__ == "0.1.0"
+    assert carbon_aware_scheduling.__version__ == "0.2.0"
 
 
 @pytest.mark.unit
@@ -66,4 +66,4 @@ def test_core_dependencies_importable():
 def test_project_metadata_fixture(project_metadata):
     """Verify that the shared pytest conftest fixture functions correctly."""
     assert project_metadata["name"] == "carbon-aware-cloud-scheduling"
-    assert project_metadata["version"] == "0.1.0"
+    assert project_metadata["version"] == "0.2.0"

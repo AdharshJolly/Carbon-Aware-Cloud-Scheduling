@@ -80,7 +80,7 @@ Carbon-Aware-Cloud-Scheduling/
 ├── configs/                           # YAML run configs (default, neso_2week, forecast_min_demo, k8s/)
 ├── src/
 │   └── carbon_aware_scheduling/
-│       ├── __init__.py                # Package root (__version__ = "0.1.0")
+│       ├── __init__.py                # Package root (__version__ = "0.2.0")
 │       ├── cli.py                     # CLI entrypoint
 │       ├── api/                       # FastAPI backend (uvicorn carbon_aware_scheduling.api.main:app)
 │       ├── data/                      # Ingestion, synthetic generation, alignment
@@ -244,6 +244,8 @@ uv run python scripts/fetch_neso_carbon.py --start 2026-11-01 --end 2026-11-14 -
 
 ## 11. Docker & Container Commands
 
+`Dockerfile` and `.dockerignore` exist (python:3.11-slim, installs the package, entrypoint `carbon-sim`, default `--config configs/default.yaml`). `docker build` has NOT been verified: it failed on pip TLS certificate errors behind a TLS-intercepting network. Do not disable TLS verification; retry on a normal network and update this section.
+
 Containerized execution ensures platform-independent reproducibility:
 
 ```powershell
@@ -397,7 +399,10 @@ Commands: `uv run python scripts/fetch_grid_carbon.py --zone FR --start 2026-11-
 * No mock data fabricated for telemetry; strict separation maintained.
 
 ### Next Up
-* Packaging (CI, Dockerfile, tag).
+* Verify the Docker build on a normal network, confirm CI is green after the first push, then tag `v0.2.0`.
+
+### Packaging (2026-12-16)
+* Version bumped to 0.2.0 (`pyproject.toml`, `__init__.py`, `uv.lock`, two test pins). Added `.github/workflows/ci.yml` (uv, Python 3.11, ruff check, ruff format --check, pytest; YAML parses, not yet run on GitHub), `Dockerfile`, `.dockerignore`. Local: ruff clean, 252 tests.
 
 ### Real Azure Trace Run (2026-12-14)
 `vmtable.csv.gz` (Azure Public Dataset V2, headerless CSV, 2,695,548 VMs) is read by `data/azure_loader.py` (`read_azure_vmtable_csv`; ">24" cores and ">64" GB top buckets mapped to lower bounds). `scripts/process_azure_traces.py` gained `--window-days` and `--unknown-delay-tolerant {yes,no}`; `load_processed_tasks` feeds the CLI. Verified commands: `uv run python scripts/process_azure_traces.py --max-tasks 1000 --window-days 6 --unknown-delay-tolerant no`, then `uv run carbon-sim --config configs/azure_2week.yaml` (48 nodes x 32 vCPU, sized from measured peak 1,126 vCPU).

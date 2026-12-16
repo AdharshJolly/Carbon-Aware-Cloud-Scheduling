@@ -21,7 +21,7 @@ def project_metadata() -> dict[str, str]:
     """Return basic project metadata for testing."""
     return {
         "name": "carbon-aware-cloud-scheduling",
-        "version": "0.1.0",
+        "version": "0.2.0",
     }
 
 

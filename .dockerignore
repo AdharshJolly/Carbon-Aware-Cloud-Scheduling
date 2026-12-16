@@ -1,0 +1,13 @@
+.git
+.venv
+.fallow
+.github
+.pytest_cache
+.ruff_cache
+.coverage
+__pycache__
+dashboard
+results
+data/raw
+data/processed
+tests

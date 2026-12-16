@@ -285,6 +285,10 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
+CI runs `ruff check`, `ruff format --check` and `pytest` on every push to `development` or `main` and on pull requests to `main` (`.github/workflows/ci.yml`). It has not run yet; the first push shows whether it passes.
+
+A `Dockerfile` runs the default demo (`docker build -t carbon-aware-scheduling:0.2.0 .`, then `docker run --rm -v "$PWD/results:/app/results" carbon-aware-scheduling:0.2.0`). The build was not verified: it failed here on a TLS-intercepting network (pip certificate error), not on the Dockerfile itself.
+
 The suite has three tiers: unit tests for formulas and schedulers, integration tests from config to metrics, and regression tests for invariants (energy and emissions are never negative, and completion >= start >= arrival). The multi-region and advisor tests check hand-computed results.
 
 ## Real Azure trace run
@@ -386,9 +390,9 @@ Current state and history live in [AGENTS.md](AGENTS.md).
 - [x] Wake-aware scheduling (optional, small effect)
 - [x] FastAPI backend and Live Simulator UI on the real engine
 - [x] Landing page with interactive globe, scroll animations and guided demos
-- [ ] Landing page with globe and guided demos
 - [x] Reproducible sweep with confidence intervals (Azure sample replicates)
-- [ ] Write-up, CI workflow, Dockerfile, tagged release
+- [x] Write-up, CI workflow (`.github/workflows/ci.yml`), Dockerfile (build not yet verified)
+- [ ] Tagged release `v0.2.0`
 - [x] Run the Azure trace pipeline on the real dataset (1,000-VM sample)
 - [x] Local Kubernetes carbon-gate prototype (kind, trace replay)
 
